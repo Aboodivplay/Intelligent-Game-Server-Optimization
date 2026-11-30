@@ -1,10 +1,10 @@
 import { manageInvites, bindShared, sharedPage } from './sharing.js?v=auth-20261128b';
-import { agentConfig, loaderField } from './monitoring.js?v=auth-20261128b';
+import { agentConfig, loaderField } from './monitoring.js?v=mods-20261128';
 import { showAccountSecurity } from './account-security.js?v=auth-20261128b';
 import { api, openApp, escapeHtml as safe, download, agentEndpoint } from './api.js?v=auth-20261128b';
 import { readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './session.js?v=auth-20261128b';
-import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=forecast-20261128';
-import { versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=forecast-20261128';
+import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=mods-20261128';
+import { versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=mods-20261128';
 
 // Only navigation and current UI state live here. Server records come from the API.
 let user = null;

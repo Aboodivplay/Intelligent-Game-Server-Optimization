@@ -1,3 +1,4 @@
+import { publishedMods } from '../mods/catalog.js';
 import assert from 'node:assert/strict';
 import { config } from '../config.js';
 
@@ -44,3 +45,19 @@ for (const explicit of [false, true]) {
   console.log(label + ' points to ' + target.origin + target.pathname);
   if (!correct) console.warn('::warning::Update the hosted Auth URL Configuration for the '+label+'.');
 }
+
+// A published HTML error page can have HTTP 200. Check the archive signature as well.
+const library = await fetch(new URL('downloads.html',config.websiteUrl));
+assert.equal(library.status,200);
+assert.match(await library.text(),/Minecraft mod downloads/);
+await Promise.all(Object.entries(publishedMods).map(async ([loader,versions]) => {
+  for (const version of versions) {
+    for (const extension of ['jar','zip']) {
+      const file = 'mods/igso-'+loader.toLowerCase()+'-'+version+'.'+extension;
+      const response = await fetch(new URL(file,config.websiteUrl));
+      assert.equal(response.status,200,file);
+      assert.equal(Buffer.from(await response.arrayBuffer()).readUInt32LE(0),0x04034b50,file);
+    }
+  }
+}));
+console.log('All published monitoring JAR and ZIP links returned archive bytes.');

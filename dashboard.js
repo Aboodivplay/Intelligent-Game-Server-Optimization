@@ -1,7 +1,7 @@
 import { invitePanel } from './sharing.js?v=auth-20261128b';
-import { loaderField, modGuide } from './monitoring.js?v=auth-20261128b';
+import { loaderField, modGuide } from './monitoring.js?v=mods-20261128';
 import { escapeHtml as safe, agentEndpoint } from './api.js?v=auth-20261128b';
-import { brand } from './pages.js?v=forecast-20261128';
+import { brand } from './pages.js?v=mods-20261128';
 import { minecraftVersions } from './supabase/functions/igso-api/minecraft-versions.js';
 
 export const dashboardTabs = ['Overview', 'Live players', 'Telemetry history', 'Predictions', 'Remediation', 'Agent setup', 'Settings'];
@@ -13,9 +13,6 @@ function inventorySlot(item) {
   return `<span class="inventory-slot" aria-hidden="true"><img src="assets/minecraft/${item}.png?v=vanilla" alt="" width="24" height="24"></span>`;
 }
 
-// Only offer downloads for versions that have a published agent.
-const agentVersions = ['1.20.1', '26.3'];
-
 export function versionField(selected = '') {
   const options = minecraftVersions.map(version =>
     `<option value="${version}" ${selected === version ? 'selected' : ''}>${version}</option>`
@@ -24,7 +21,7 @@ export function versionField(selected = '') {
     <select id="minecraft-version" name="minecraftVersion" required>
       <option value="" disabled ${selected ? '' : 'selected'}>Choose your server version</option>${options}
     </select>
-    <p class="field-hint">Monitoring downloads are available for ${agentVersions.join(' and ')}.</p>`;
+    <p class="field-hint"><a class="text-link" href="downloads.html">Browse monitoring downloads</a></p>`;
 }
 
 export function dashboardShell(user, activeTab, content, version = '') {
@@ -144,11 +141,6 @@ export function agentSetup(data, server) {
     return heading + `<section class="panel panel-pad"><h2>Choose a Minecraft version</h2>
       <p>${server ? 'Set the version of this server in Settings.' : 'Register a Minecraft server and choose its Java Edition release.'}</p>
       <button class="button primary" ${action}>${server ? 'Open Settings' : 'Connect a server'}</button></section>`;
-  }
-  if (!agentVersions.includes(version)) {
-    return heading + `<section class="panel panel-pad"><h2>${safe(server.loader)} ${safe(version)} setup</h2>
-      <p>Your server is set to Minecraft ${safe(version)}. A monitoring download for this release is not available yet.</p>
-      <button class="button" data-tab="Settings">Open Settings</button></section>`;
   }
   return heading + modGuide(server);
 }

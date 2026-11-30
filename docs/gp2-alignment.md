@@ -16,7 +16,7 @@ The Forge and Fabric agents capture six aggregate game and host signals. Source 
 
 | GP2 requirement | Evidence in the preview | Work remaining for the final system |
 | --- | --- | --- |
-| FR01, FR06 · Agent and hosting | Four dedicated server mods cover Forge and Fabric 1.20.1 and 26.3. They collect CPU, heap, TPS, MSPT, entities and players every 1–5 seconds (default 2). The Python receiver uses SQLite. | Verify installation and observed signals on dedicated game servers under load. |
+| FR01, FR06 · Agent and hosting | Dedicated server mods cover 23 Fabric and 21 Forge releases from 1.20.1 through 26.3. They collect CPU, heap, TPS, MSPT, entities and players every 1–5 seconds (default 2). The Python receiver uses SQLite. | Verify installation and observed signals on dedicated game servers under load. |
 | FR02, FR03, FR07 · Predictions and contributors | The downloadable logistic baseline builds windows from past observations and uses a five-minute target. The hosted LSTM is adapted to six live inputs and a five-minute crash horizon. The owner sees the score, model version, window end time and configured threshold. | Retain prediction history and explain contributing signals. Validate warnings against degradation events. |
 | FR04, FR09 · Monitoring and input quality | Mod samples keep source timestamps and IDs, are deduplicated and can fill gaps without moving the heartbeat backwards. Mod freshness expires after three configured intervals. | Measure update latency on actual gameplay. |
 | FR05, FR15 · Access and enrollment | Owners issue, scope, edit and revoke invitations. Observers receive only permitted sections for their server. Owner controls still require the owner session. | Record the two-role demonstration for the final assessment. |

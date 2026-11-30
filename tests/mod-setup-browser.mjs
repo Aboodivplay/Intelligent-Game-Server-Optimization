@@ -1,12 +1,36 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
+import { publishedMods } from '../mods/catalog.js';
+import { minecraftVersions } from '../supabase/functions/igso-api/minecraft-versions.js';
 
 // Check the UI contract for registering each supported mod loader and game version.
-// Run this from the same checkout as the four published JAR files and collector.zip.
+// Use the actual JAR and ZIP files served from this checkout.
 const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:4173';
 const browser = await chromium.launch({channel:process.env.TEST_BROWSER_CHANNEL || 'chrome'});
 try {
+  const publicPage = await browser.newPage();
+  await publicPage.goto(origin+'/downloads.html?loader=Fabric&version=1.20.1');
+  for (const loader of ['Forge','Fabric']) {
+    await publicPage.getByLabel('Server software').selectOption(loader);
+    for (const version of minecraftVersions) {
+      await publicPage.getByLabel('Minecraft version').selectOption(version);
+      await publicPage.getByRole('heading',{name:loader+' '+version,exact:true}).waitFor();
+      const jar = publicPage.getByRole('link',{name:'Download JAR',exact:true});
+      if (!publishedMods[loader].includes(version)) {
+        assert.equal(await jar.count(),0);
+        await publicPage.getByRole('link',{name:'View Fabric '+version}).waitFor();
+        continue;
+      }
+      const stem = 'mods/igso-'+loader.toLowerCase()+'-'+version;
+      assert.equal(await jar.getAttribute('href'),stem+'.jar');
+      assert.equal(await publicPage.getByRole('link',{name:'Download ZIP',exact:true}).getAttribute('href'),stem+'.zip');
+    }
+  }
+  const saved = publicPage.waitForEvent('download');
+  await publicPage.getByRole('link',{name:'Download ZIP',exact:true}).click();
+  assert.equal((await saved).suggestedFilename(),'igso-fabric-26.3.zip');
+  await publicPage.close();
   for (const loader of ['Forge','Fabric']) {
     for (const version of ['1.20.1','1.21.4','26.3']) {
       const page = await browser.newPage();
@@ -56,9 +80,9 @@ try {
       assert.match(configuration,/interval-seconds=2/);
       await modal.waitFor({state:'hidden'});
       if (version === '1.21.4') {
-        await page.getByRole('heading',{name:loader+' '+version+' setup'}).waitFor();
-        assert.equal(await page.locator('#content a[href$=".jar"]').count(),0);
-        await page.getByRole('button',{name:'Open Settings'}).click();
+        await page.getByRole('heading',{name:loader+' '+version+' monitoring'}).waitFor();
+        assert.equal(await page.getByRole('link',{name:'Download JAR',exact:true}).getAttribute('href'),'mods/igso-'+loader.toLowerCase()+'-'+version+'.jar');
+        await page.getByRole('button',{name:'Settings',exact:true}).click();
         await page.getByLabel('Minecraft version').selectOption('26.1.2');
         await page.getByRole('button',{name:'Save policy'}).click();
         await page.getByText('Server policy saved.').waitFor();
@@ -66,14 +90,14 @@ try {
         await page.getByRole('button',{name:'Settings',exact:true}).click();
         assert.equal(await page.getByLabel('Minecraft version').inputValue(),'26.1.2');
         await page.getByRole('button',{name:'Agent setup',exact:true}).click();
-        await page.getByRole('heading',{name:loader+' 26.1.2 setup'}).waitFor();
+        await page.getByRole('heading',{name:loader+' 26.1.2 monitoring'}).waitFor();
         assert.deepEqual(errors,[]);
         await page.close();
         continue;
       }
       await page.getByRole('heading',{name:loader+' '+version+' monitoring'}).waitFor();
       const filename='igso-'+loader.toLowerCase()+'-'+version+'.jar';
-      const jar=page.getByRole('link',{name:filename,exact:true});
+      const jar=page.getByRole('link',{name:'Download JAR',exact:true});
       assert.equal(await jar.getAttribute('href'),'mods/'+filename);
       const collector=page.getByRole('link',{name:'Download SQLite collector'});
       assert.equal(await collector.getAttribute('href'),'collector.zip');

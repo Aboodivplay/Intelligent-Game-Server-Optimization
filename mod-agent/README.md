@@ -2,10 +2,15 @@
 
 Choose the file matching both the **dedicated server's loader** and its **Minecraft version**. Put it in the server's `mods` directory. Players do not install this monitoring mod.
 
-| Game | Server loader and dependencies | Java |
-| --- | --- | --- |
-| 1.20.1 | Forge 47.1.0+ in the 47.x line, or Fabric Loader with Fabric API 0.92.5+1.20.1 | 17 |
-| 26.3 | Forge 66.1.5+ in the 66.x line, or Fabric Loader 0.20.1 with Fabric API 0.166.2+26.3 | 25 |
+[Download a monitoring mod](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/downloads.html). Choose a JAR, or download the ZIP and extract the single JAR inside it. Both contain the same compiled mod.
+
+Fabric builds cover every stable Java Edition release from 1.20.1 through 26.3. Use Fabric Loader 0.20.1 or later and Fabric API for the exact game version. Forge builds cover the same releases except 1.20.5 and 1.21.2. The [build targets](targets.json) list the Forge version used for each release. Install the indicated Forge build or a newer compatible build in its major series.
+
+| Game release | Java for the dedicated server |
+| --- | --- |
+| 1.20.1 through 1.20.4 | 17 |
+| 1.20.5 through 1.21.11 | 21 |
+| 26.1 through 26.3 | 25 |
 
 Create `config/igso.properties` in the server directory. Use the server ID and private key from the dashboard. Restart to read the file. For local SQLite collection, point `endpoint` at the collector's loopback telemetry route.
 
@@ -22,6 +27,6 @@ One background worker sends timestamped samples with stable IDs. It retries tran
 
 ## Build
 
-Run `python mod-agent/build.py forge 1.20.1` from the project root, changing the loader or release as needed. Use JDK 17 to build Forge 1.20.1 and JDK 25 for the other targets. The build downloads the official loader development kit or Gradle wrapper and resolves dependencies, including the 1.20.1 production mappings. Each JAR contains only this project's monitor and its loader metadata.
+Run `python mod-agent/build.py forge 1.20.1` from the project root, changing the loader or release as needed. Build Fabric with JDK 25. For Forge, use the JDK indicated in the build targets. The build downloads the official loader development kit or Gradle wrapper and resolves dependencies, including the production mappings for obfuscated releases. Each JAR contains only this project's monitor and its loader metadata.
 
 [Forge downloads](https://files.minecraftforge.net/) · [Fabric server setup](https://fabricmc.net/use/server/) · [Fabric API](https://modrinth.com/mod/fabric-api)

@@ -7,8 +7,8 @@ import net.minecraftforge.fml.common.Mod;
 @Mod("igso_monitor")
 public final class ForgeMonitor {
     public ForgeMonitor() {
-        Monitor monitor = new Monitor("Forge");
-        ServerTickEvent.Post.BUS.addListener(event -> monitor.tick(event.server()));
-        ServerStoppedEvent.BUS.addListener(event -> monitor.stop());
+        WorldLink link = new WorldLink("Forge");
+        ServerTickEvent.Post.BUS.addListener(event -> link.onTick(event.server()));
+        ServerStoppedEvent.BUS.addListener(event -> link.onStop());
     }
 }

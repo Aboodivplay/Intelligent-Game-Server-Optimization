@@ -41,11 +41,23 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.jdk }}
-      - name: Build the dedicated server mod
-        run: python3 mod-agent/build.py ${{ matrix.loader }} ${{ matrix.game }} --out dist
+      - name: Set up Gradle for the Fabric toolchain
+        if: matrix.loader == 'fabric'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+      - name: Prepare the virtual display for the local-world check
+        if: matrix.loader == 'fabric' && matrix.game == '26.3'
+        run: |
+          if ! command -v xvfb-run >/dev/null || ! dpkg -s mesa-vulkan-drivers >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb xauth mesa-vulkan-drivers
+          fi
+      - name: Build the connector
+        run: python3 mod-agent/build.py ${{ matrix.loader }} ${{ matrix.game }} --out dist ${{ matrix.loader == 'fabric' && matrix.game == '26.3' && '--world-check' || '' }}
       - name: Verify queued delivery
         run: |
-          javac -d "$RUNNER_TEMP/igso-check" mod-agent/common/Delivery.java mod-agent/test/DeliveryCheck.java
+          javac -d "$RUNNER_TEMP/igso-check" mod-agent/common/LinkSettings.java mod-agent/common/TelemetrySender.java mod-agent/test/DeliveryCheck.java
           java -cp "$RUNNER_TEMP/igso-check" edu.petra.igso.mods.DeliveryCheck
       - uses: actions/upload-artifact@v4
         with:

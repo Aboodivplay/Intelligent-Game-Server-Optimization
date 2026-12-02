@@ -1,0 +1,99 @@
+package edu.petra.igso.mods;
+
+import com.google.gson.JsonObject;
+import com.sun.management.OperatingSystemMXBean;
+import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import net.minecraft.server.MinecraftServer;
+
+/** One link per active world. Only the logical server reads the world and its player count. */
+final class WorldLink {
+    private static final System.Logger LOG = System.getLogger("IGSO");
+    private final String loader;
+    private LinkSettings settings;
+    private TelemetrySender sender;
+    private OperatingSystemMXBean cpu;
+    private boolean opened;
+    private long previous;
+    private int ticks;
+
+    WorldLink(String loader) {
+        this.loader = loader;
+    }
+
+    private void open(long now) {
+        opened = true;
+        try {
+            settings = new LinkSettings(Path.of("config", "igso.properties"));
+            cpu = ManagementFactory.getPlatformMXBean(OperatingSystemMXBean.class);
+            if (cpu == null) {
+                LOG.log(System.Logger.Level.WARNING, "IGSO cannot read host CPU usage in this Java runtime.");
+                return;
+            }
+            cpu.getCpuLoad();
+            previous = now;
+            sender = new TelemetrySender(settings);
+        } catch (IOException | RuntimeException unavailable) {
+            LOG.log(System.Logger.Level.WARNING, "IGSO could not start. Check config/igso.properties and reopen the world.");
+        }
+    }
+
+    void onTick(MinecraftServer server) {
+        long now = System.nanoTime();
+        if (!opened) {
+            open(now);
+            return;
+        }
+        if (sender == null) return;
+        ticks++;
+        long elapsed = now - previous;
+        if (elapsed < TimeUnit.SECONDS.toNanos(settings.seconds)) return;
+        double tps = Math.min(20.0, ticks * 1_000_000_000.0 / elapsed);
+        ticks = 0;
+        previous = now;
+
+        try {
+            double load = cpu.getCpuLoad();
+            double mspt = WorldMetrics.mspt(server);
+            if (!Double.isFinite(load) || load < 0 || !Double.isFinite(mspt) || mspt < 0) return;
+            Runtime heap = Runtime.getRuntime();
+            long used = heap.totalMemory() - heap.freeMemory();
+            long max = heap.maxMemory();
+            JsonObject sample = new JsonObject();
+            sample.addProperty("serverId", settings.serverId.toString());
+            sample.addProperty("sampleId", UUID.randomUUID().toString());
+            sample.addProperty("timestamp", Instant.now().toString());
+            sample.addProperty("intervalSeconds", settings.seconds);
+            sample.addProperty("platform", loader);
+            sample.addProperty("minecraftVersion", WorldMetrics.VERSION);
+            sample.addProperty("cpu", Math.min(100.0, 100 * load));
+            sample.addProperty("memory", used * 100.0 / max);
+            sample.addProperty("memoryUsedMb", used / 1048576);
+            sample.addProperty("memoryMaxMb", max / 1048576);
+            sample.addProperty("tps", tps);
+            sample.addProperty("mspt", mspt);
+            sample.addProperty("players", server.getPlayerCount());
+            sample.addProperty("entities", WorldMetrics.entities(server));
+            sender.offer(sample.toString());
+        } catch (RuntimeException | LinkageError failure) {
+            // A failed sensor must not interrupt a world tick. Retry on the next world open.
+            onStop();
+            opened = true;
+            LOG.log(System.Logger.Level.WARNING, "IGSO sampling stopped (" + failure.getClass().getSimpleName()
+                    + "). Check the connector version for this world.");
+        }
+    }
+
+    void onStop() {
+        if (sender != null) sender.close();
+        sender = null;
+        settings = null;
+        cpu = null;
+        opened = false;
+        ticks = 0;
+    }
+}

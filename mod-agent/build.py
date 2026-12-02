@@ -18,6 +18,7 @@ targets = json.loads((source / "targets.json").read_text())
 parser = argparse.ArgumentParser()
 parser.add_argument("loader", choices=["forge", "fabric"])
 parser.add_argument("version", choices=targets)
+parser.add_argument("--world-check", action="store_true", help="Open a disposable Fabric 26.3 test world on Linux")
 parser.add_argument("--out", type=Path, default=Path.cwd())
 args = parser.parse_args()
 game = args.version
@@ -30,10 +31,6 @@ if forge and options["forge"] is None:
     parser.error(f"Forge has no published loader for Minecraft {game}; use Fabric for this release.")
 forge_build = f"{game}-{options['forge']}"
 forge_maven = "https://maven.minecraftforge.net/net/minecraftforge/forge"
-fabric_template = "7cc83aa9cb1f145c4d717bce3413e67a6e5f4678"
-url = (f"{forge_maven}/{forge_build}/forge-{forge_build}-mdk.zip" if forge else
-       f"https://codeload.github.com/FabricMC/fabric-example-mod/zip/{fabric_template}")
-
 def fetch(url):
     """Retry transient repository errors without substituting another game version."""
     for attempt in range(3):
@@ -65,32 +62,19 @@ def fabric_api_version():
 
 with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
     root = Path(temp)
-    bundle = root / "kit.zip"
-    # Forge also publishes the kit through its explicit releases repository.
-    urls = [url]
     if forge:
-        urls.append(url.replace("maven.minecraftforge.net/", "maven.minecraftforge.net/releases/"))
-    for address in urls:
-        try:
-            bundle.write_bytes(fetch(address))
-            break
-        except urllib.error.HTTPError as error:
-            print(f"Development kit download returned HTTP {error.code} at {address}", flush=True)
-            if address == urls[-1]:
-                raise
-    with zipfile.ZipFile(bundle) as archive:
-        for item in archive.infolist():
-            parts = Path(item.filename).parts
-            if not forge:
-                parts = parts[1:]
-            if not parts or item.is_dir() or ".." in parts:
-                continue
-            if parts[0] not in {"gradlew","gradlew.bat","gradle","build.gradle","gradle.properties","settings.gradle"}:
-                continue
-            dest = root.joinpath(*parts)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            with archive.open(item) as src, dest.open("wb") as dst:
-                shutil.copyfileobj(src, dst)
+        # Only copy the official compiler project and wrapper. All runtime sources are ours.
+        kit = f"{forge_maven}/{forge_build}/forge-{forge_build}-mdk.zip"
+        with zipfile.ZipFile(io.BytesIO(fetch(kit))) as sdk:
+            for item in sdk.infolist():
+                parts = Path(item.filename).parts
+                if not parts or item.is_dir() or ".." in parts or Path(item.filename).is_absolute():
+                    continue
+                if parts[0] not in {"gradlew","gradlew.bat","gradle","build.gradle","gradle.properties","settings.gradle"}:
+                    continue
+                dest = root.joinpath(*parts)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(sdk.read(item))
 
     java = root / "src/main/java/edu/petra/igso/mods"
     java.mkdir(parents=True)
@@ -124,7 +108,7 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
         (resources / "META-INF/mods.toml").write_text(meta)
         # Some MDKs expand the project name in their default run configuration.
         with (root / "gradle.properties").open("a") as props:
-            props.write("\nmod_id=igso_monitor\nmod_name=IGSO Server Monitor\nmod_group_id=edu.petra.igso.mods\nmod_version=1.0.0\n")
+            props.write("\nmod_id=igso_monitor\nmod_name=IGSO Server Monitor\nmod_group_id=edu.petra.igso.mods\nmod_version=2.0.0\n")
     else:
         shutil.copyfile(source / "fabric/FabricMonitor.java", java / "FabricMonitor.java")
         meta = json.loads((source / "game-26.3/fabric.mod.json").read_text())
@@ -139,6 +123,7 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
 pluginManagement {
     repositories {
         maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven-central.storage-download.googleapis.com/maven2' }
         gradlePluginPortal()
     }
 }
@@ -148,7 +133,7 @@ rootProject.name = 'igso-monitor'
         (root / "build.gradle").write_text(f"""
 plugins {{ id '{plugin}' version '1.19.4' }}
 group = 'edu.petra.igso'
-version = '1.0.0'
+version = '2.0.0'
 dependencies {{
     minecraft 'com.mojang:minecraft:{args.version}'
     {mapping}
@@ -157,9 +142,39 @@ dependencies {{
 }}
 tasks.withType(JavaCompile).configureEach {{ options.release = {java_version} }}
 """)
-    wrapper = root / ("gradlew.bat" if os.name == "nt" else "gradlew")
-    wrapper.chmod(0o755)
-    subprocess.run([str(wrapper), "--no-daemon", "build"], cwd=root, check=True)
+    if forge:
+        gradle = root / ("gradlew.bat" if os.name == "nt" else "gradlew")
+        gradle.chmod(0o755)
+    else:
+        gradle = shutil.which("gradle")
+        if not gradle:
+            parser.error("Install Gradle 9.8.2 and add it to PATH for Fabric builds.")
+    subprocess.run([str(gradle), "--no-daemon", "build"], cwd=root, check=True)
+
+    if args.world_check:
+        if forge or game != "26.3":
+            parser.error("--world-check requires Fabric 26.3")
+        # Test classes live in a separate mod and never enter the release JAR.
+        test = root / "src/gametest"
+        (test / "java").mkdir(parents=True)
+        (test / "resources").mkdir()
+        shutil.copyfile(source / "test/LocalWorldCheck.java", test / "java/LocalWorldCheck.java")
+        (test / "resources/fabric.mod.json").write_text(json.dumps({
+            "schemaVersion": 1, "id": "igso_world_check", "version": "1", "environment": "client",
+            "entrypoints": {"fabric-client-gametest": ["edu.petra.igso.check.LocalWorldCheck"]},
+        }))
+        with (root / "build.gradle").open("a") as script:
+            script.write("""
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "igso_world_check"
+        enableGameTests = false
+        enableClientGameTests = true
+    }
+}
+""")
+        subprocess.run(["xvfb-run", "-a", str(gradle), "--no-daemon", "runClientGameTest"], cwd=root, check=True)
     artifacts = [p for p in (root / "build/libs").glob("*.jar")
                  if not p.name.endswith(("-sources.jar", "-javadoc.jar", "-dev.jar", "-slim.jar"))]
     if len(artifacts) != 1:

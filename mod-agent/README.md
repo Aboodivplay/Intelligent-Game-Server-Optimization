@@ -1,4 +1,4 @@
-# Forge and Fabric monitoring
+# IGSO Minecraft Connector
 
 Install the matching loader and Minecraft version on the computer hosting the world. For a Fabric singleplayer world, put the JAR in the launcher's profile `mods/` folder and the downloaded `igso.properties` in that same profile's `config/` folder. Restart Minecraft and open the world. For a dedicated server use its `mods/` and `config/` folders. Players joining someone else's server need the host to install the mod there.
 
@@ -23,10 +23,12 @@ interval-seconds=2
 
 The interval accepts 1 to 5 seconds. Server tick callbacks capture observed TPS, the game's average milliseconds per tick, loaded entity and player counts, system CPU load and JVM heap usage. When a dedicated server pauses its simulation, sample collection pauses too. No player names, chat, coordinates or commands are collected.
 
+The connector only reads aggregate server measurements and posts them to the configured endpoint. On its first accepted sample it logs “IGSO connection established.” It registers no items, entities, game commands or gameplay changes.
+
 One background worker sends timestamped samples with stable IDs. It retries transport failures, HTTP 408, 429 and 5xx responses after 1, 2, 4 and then 8 seconds. At most 120 samples wait in memory, plus one in flight. When full, the oldest waiting sample is replaced. Outstanding samples are discarded when the server shuts down.
 
 ## Build
 
-Run `python mod-agent/build.py forge 1.20.1` from the project root, changing the loader or release as needed. Build Fabric with JDK 25. For Forge, use the JDK indicated in the build targets. The build downloads the official loader development kit or Gradle wrapper and resolves dependencies, including the production mappings for obfuscated releases. Each JAR contains only this project's monitor and its loader metadata.
+Run `python mod-agent/build.py forge 1.20.1` from the project root, changing the loader or release as needed. Build Fabric with JDK 25 and Gradle 9.8.2 on PATH. Pass `--world-check` for the Fabric 26.3 integrated-world test on Linux with Xvfb. For Forge, use the JDK indicated in the build targets. Fabric builds use a project-owned Gradle script, Fabric Loom and Fabric API. Forge uses only the build tools from the official Forge development kit. All connector Java code comes from this directory. Each JAR contains only this project's monitor and its loader metadata.
 
 [Forge downloads](https://files.minecraftforge.net/) · [Fabric server setup](https://fabricmc.net/use/server/) · [Fabric API](https://modrinth.com/mod/fabric-api)

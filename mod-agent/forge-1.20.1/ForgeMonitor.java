@@ -7,7 +7,7 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod("igso_monitor")
 public final class ForgeMonitor {
-    private final Monitor monitor = new Monitor("Forge");
+    private final WorldLink link = new WorldLink("Forge");
 
     public ForgeMonitor() {
         MinecraftForge.EVENT_BUS.addListener(this::onTick);
@@ -15,10 +15,10 @@ public final class ForgeMonitor {
     }
 
     private void onTick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) monitor.tick(event.getServer());
+        if (event.phase == TickEvent.Phase.END) link.onTick(event.getServer());
     }
 
     private void onStop(ServerStoppedEvent event) {
-        monitor.stop();
+        link.onStop();
     }
 }

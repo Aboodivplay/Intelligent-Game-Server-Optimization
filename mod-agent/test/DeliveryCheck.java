@@ -42,11 +42,11 @@ public final class DeliveryCheck {
         try {
             Files.writeString(file, "endpoint=http://127.0.0.1:" + collector.getAddress().getPort() +
                     "/telemetry\nserver-id=" + id + "\nagent-key=" + key + "\ninterval-seconds=2\n");
-            try (Delivery delivery = new Delivery(file)) {
+            try (TelemetrySender delivery = new TelemetrySender(new LinkSettings(file))) {
                 String original = "{\"sampleId\":\"" + id + "\",\"timestamp\":\"2026-01-01T00:00:00Z\"}";
-                delivery.add(original);
+                delivery.offer(original);
                 if (!started.await(8, TimeUnit.SECONDS)) throw new AssertionError("No sample reached the collector");
-                for (int i = 1; i <= 125; i++) delivery.add(Integer.toString(i));
+                for (int i = 1; i <= 125; i++) delivery.offer(Integer.toString(i));
                 queued.countDown();
                 if (!received.await(22, TimeUnit.SECONDS)) throw new AssertionError("Backlog did not drain");
                 if (!bodies.get(0).equals(original) || !bodies.get(1).equals(original))

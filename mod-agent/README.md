@@ -1,6 +1,6 @@
 # Forge and Fabric monitoring
 
-Choose the file matching both the **dedicated server's loader** and its **Minecraft version**. Put it in the server's `mods` directory. Players do not install this monitoring mod.
+Install the matching loader and Minecraft version on the computer hosting the world. For a Fabric singleplayer world, put the JAR in the launcher's profile `mods/` folder and the downloaded `igso.properties` in that same profile's `config/` folder. Restart Minecraft and open the world. For a dedicated server use its `mods/` and `config/` folders. Players joining someone else's server need the host to install the mod there.
 
 [Download a monitoring mod](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/downloads.html). Choose a JAR, or download the ZIP and extract the single JAR inside it. Both contain the same compiled mod.
 
@@ -12,7 +12,7 @@ Fabric builds cover every stable Java Edition release from 1.20.1 through 26.3. 
 | 1.20.5 through 1.21.11 | 21 |
 | 26.1 through 26.3 | 25 |
 
-Create `config/igso.properties` in the server directory. Use the server ID and private key from the dashboard. Restart to read the file. For local SQLite collection, point `endpoint` at the collector's loopback telemetry route.
+Create `config/igso.properties` in the server directory. The dashboard supplies the endpoint, server ID and private agent key when registering a connection or replacing its key. Minecraft does not generate the key. Restart to read the file. For local SQLite collection, point `endpoint` at the collector's loopback telemetry route.
 
 ```properties
 endpoint=https://YOUR_PROJECT.supabase.co/functions/v1/igso-api/telemetry

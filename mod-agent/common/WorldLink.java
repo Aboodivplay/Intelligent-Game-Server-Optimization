@@ -14,6 +14,7 @@ import net.minecraft.server.MinecraftServer;
 final class WorldLink {
     private static final System.Logger LOG = System.getLogger("IGSO");
     private final String loader;
+    private WorldPairing pairing;
     private LinkSettings settings;
     private TelemetrySender sender;
     private OperatingSystemMXBean cpu;
@@ -28,7 +29,10 @@ final class WorldLink {
     private void open(long now) {
         opened = true;
         try {
-            settings = new LinkSettings(Path.of("config", "igso.properties"));
+            Path file = Path.of("config", "igso.properties");
+            pairing = WorldPairing.load(file);
+            if (pairing != null) return;
+            settings = new LinkSettings(file);
             cpu = ManagementFactory.getPlatformMXBean(OperatingSystemMXBean.class);
             if (cpu == null) {
                 LOG.log(System.Logger.Level.WARNING, "IGSO cannot read host CPU usage in this Java runtime.");
@@ -46,6 +50,19 @@ final class WorldLink {
         long now = System.nanoTime();
         if (!opened) {
             open(now);
+            return;
+        }
+        if (pairing != null) {
+            try {
+                if (pairing.tick(server, loader)) {
+                    onStop();
+                    open(now);
+                }
+            } catch (IOException | RuntimeException failure) {
+                onStop();
+                opened = true;
+                LOG.log(System.Logger.Level.WARNING, "IGSO could not update pairing. Check the config folder and reopen the world.");
+            }
             return;
         }
         if (sender == null) return;
@@ -89,6 +106,8 @@ final class WorldLink {
     }
 
     void onStop() {
+        if (pairing != null) pairing.close();
+        pairing = null;
         if (sender != null) sender.close();
         sender = null;
         settings = null;

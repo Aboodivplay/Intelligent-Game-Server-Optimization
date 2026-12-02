@@ -8,7 +8,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.HexFormat;
+import java.security.MessageDigest;
+import java.util.Properties;
 import java.util.concurrent.TimeUnit;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -27,13 +31,34 @@ public final class LocalWorldCheck implements FabricClientGameTest {
         Path config = Path.of("config", "igso.properties");
         if (Files.exists(config)) throw new IllegalStateException("Expected a clean game directory");
         String serverId = UUID.randomUUID().toString();
-        String key = UUID.randomUUID().toString().replace("-", "").repeat(2);
+        AtomicReference<String> key = new AtomicReference<>();
+        AtomicReference<String> shown = new AtomicReference<>();
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            var match = java.util.regex.Pattern.compile("[0-9A-Z]{5,7}(?:-[0-9A-F]{4}){4}").matcher(message.getString());
+            if (match.find()) shown.set(match.group());
+        });
         AtomicReference<JsonObject> observed = new AtomicReference<>();
         HttpServer receiver = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        receiver.createContext("/pairings/finish", exchange -> {
+            try {
+                String secret = exchange.getRequestHeaders().getFirst("Authorization").substring(7);
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                long minute = JsonParser.parseString(body).getAsJsonObject().get("minute").getAsLong();
+                String code = Long.toString(minute, 36) + digest("igso-pair-v1/" + minute + "/" + secret).substring(0,16);
+                if (shown.get() == null || !code.equalsIgnoreCase(shown.get().replace("-", ""))) {
+                    exchange.sendResponseHeaders(202, -1);
+                    return;
+                }
+                key.set(digest("igso-agent-v1/" + secret));
+                byte[] reply = ("{\"serverId\":\"" + serverId + "\"}").getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, reply.length);
+                exchange.getResponseBody().write(reply);
+            } finally { exchange.close(); }
+        });
         receiver.createContext("/telemetry", exchange -> {
             try {
                 String token = exchange.getRequestHeaders().getFirst("Authorization");
-                if (!("Bearer " + key).equals(token)) {
+                if (key.get() == null || !("Bearer " + key.get()).equals(token)) {
                     exchange.sendResponseHeaders(401, -1);
                     return;
                 }
@@ -47,9 +72,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
         });
         receiver.start();
         try {
-            Files.createDirectories(config.getParent());
-            Files.writeString(config, "endpoint=http://127.0.0.1:" + receiver.getAddress().getPort()
-                    + "/telemetry\nserver-id=" + serverId + "\nagent-key=" + key + "\ninterval-seconds=1\n");
+            System.setProperty("igso.api.url", "http://127.0.0.1:" + receiver.getAddress().getPort());
             try (var world = context.worldBuilder().create()) {
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45);
                 while (observed.get() == null && System.nanoTime() < deadline) context.waitTick();
@@ -63,11 +86,22 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                     double value = row.get(field).getAsDouble();
                     if (!Double.isFinite(value) || value < 0) throw new AssertionError(field);
                 }
-                System.out.println("IGSO local-world check: authenticated sample received with a player and six metrics.");
+                Properties saved = new Properties();
+                try (var in = Files.newBufferedReader(config)) { saved.load(in); }
+                if (saved.containsKey("pairing-secret") || !serverId.equals(saved.getProperty("server-id"))
+                        || !key.get().equals(saved.getProperty("agent-key"))) throw new AssertionError("Config was not linked");
+                System.out.println("IGSO world pairing: owner chat code, automatic config and authenticated player telemetry passed.");
             }
         } finally {
+            System.clearProperty("igso.api.url");
             receiver.stop(0);
             Files.deleteIfExists(config);
         }
+    }
+
+    private static String digest(String input) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }
     }
 }

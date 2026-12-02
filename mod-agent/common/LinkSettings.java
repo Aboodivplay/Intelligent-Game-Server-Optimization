@@ -20,7 +20,17 @@ final class LinkSettings {
         try (Reader input = Files.newBufferedReader(file)) {
             values.load(input);
         }
-        endpoint = URI.create(values.getProperty("endpoint", "").trim());
+        endpoint = endpoint(values.getProperty("endpoint", ""));
+        serverId = UUID.fromString(values.getProperty("server-id", "").trim());
+        agentKey = values.getProperty("agent-key", "").trim();
+        seconds = Integer.parseInt(values.getProperty("interval-seconds", "2").trim());
+        if (!agentKey.matches("[a-f0-9]{64}") || seconds < 1 || seconds > 5) {
+            throw new IllegalArgumentException("Invalid connector settings.");
+        }
+    }
+
+    static URI endpoint(String raw) {
+        URI endpoint = URI.create(raw.trim());
         String host = endpoint.getHost();
         boolean local = "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host) || "[::1]".equals(host);
         boolean https = "https".equalsIgnoreCase(endpoint.getScheme());
@@ -28,11 +38,6 @@ final class LinkSettings {
         if (host == null || endpoint.getUserInfo() != null || endpoint.getFragment() != null || !(https || localHttp)) {
             throw new IllegalArgumentException("Expected an HTTPS endpoint or a local collector.");
         }
-        serverId = UUID.fromString(values.getProperty("server-id", "").trim());
-        agentKey = values.getProperty("agent-key", "").trim();
-        seconds = Integer.parseInt(values.getProperty("interval-seconds", "2").trim());
-        if (!agentKey.matches("[a-f0-9]{64}") || seconds < 1 || seconds > 5) {
-            throw new IllegalArgumentException("Invalid connector settings.");
-        }
+        return endpoint;
     }
 }

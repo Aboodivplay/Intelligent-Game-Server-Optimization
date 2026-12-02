@@ -80,6 +80,10 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
     java.mkdir(parents=True)
     for file in (source / "common").glob("*.java"):
         shutil.copyfile(file, java / file.name)
+    # Minecraft 1.21.9 changed the operator list lookup from GameProfile to NameAndId.
+    if tuple(map(int, game.split("."))) >= (1, 21, 9):
+        pairing = java / "WorldPairing.java"
+        pairing.write_text(pairing.read_text().replace("getOps().get(player.getGameProfile())", "getOps().get(player.nameAndId())"))
     # Minecraft added nanosecond tick reporting in 1.20.3.
     metrics_template = "1.20.1" if game in ("1.20.1","1.20.2") else "26.3"
     metrics = (source / ("game-" + metrics_template) / "WorldMetrics.java").read_text()
@@ -108,7 +112,7 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
         (resources / "META-INF/mods.toml").write_text(meta)
         # Some MDKs expand the project name in their default run configuration.
         with (root / "gradle.properties").open("a") as props:
-            props.write("\nmod_id=igso_monitor\nmod_name=IGSO Server Monitor\nmod_group_id=edu.petra.igso.mods\nmod_version=2.0.0\n")
+            props.write("\nmod_id=igso_monitor\nmod_name=IGSO Server Monitor\nmod_group_id=edu.petra.igso.mods\nmod_version=2.1.0\n")
     else:
         shutil.copyfile(source / "fabric/FabricMonitor.java", java / "FabricMonitor.java")
         meta = json.loads((source / "game-26.3/fabric.mod.json").read_text())
@@ -133,7 +137,7 @@ rootProject.name = 'igso-monitor'
         (root / "build.gradle").write_text(f"""
 plugins {{ id '{plugin}' version '1.19.4' }}
 group = 'edu.petra.igso'
-version = '2.0.0'
+version = '2.1.0'
 dependencies {{
     minecraft 'com.mojang:minecraft:{args.version}'
     {mapping}

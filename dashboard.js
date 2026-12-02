@@ -1,7 +1,7 @@
 import { invitePanel } from './sharing.js?v=auth-20261128b';
-import { loaderField, modGuide } from './monitoring.js?v=mods-20261128';
+import { loaderField, modGuide } from './monitoring.js?v=mods-20261202';
 import { escapeHtml as safe, agentEndpoint } from './api.js?v=auth-20261128b';
-import { brand } from './pages.js?v=mods-20261128';
+import { brand } from './pages.js?v=mods-20261202';
 import { minecraftVersions } from './supabase/functions/igso-api/minecraft-versions.js';
 
 export const dashboardTabs = ['Overview', 'Live players', 'Telemetry history', 'Predictions', 'Remediation', 'Agent setup', 'Settings'];

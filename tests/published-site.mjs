@@ -1,5 +1,6 @@
 import { publishedMods } from '../mods/catalog.js';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { config } from '../config.js';
 
 const origin = new URL(config.websiteUrl).origin;
@@ -54,9 +55,12 @@ await Promise.all(Object.entries(publishedMods).map(async ([loader,versions]) =>
   for (const version of versions) {
     for (const extension of ['jar','zip']) {
       const file = 'mods/igso-'+loader.toLowerCase()+'-'+version+'.'+extension;
-      const response = await fetch(new URL(file,config.websiteUrl));
+      const url = new URL(file, config.websiteUrl);
+      if (loader === 'Fabric') url.searchParams.set('v', '1.1.0');
+      const response = await fetch(url);
       assert.equal(response.status,200,file);
-      assert.equal(Buffer.from(await response.arrayBuffer()).readUInt32LE(0),0x04034b50,file);
+      const expected = await readFile(new URL('../'+file,import.meta.url));
+      assert.ok(Buffer.from(await response.arrayBuffer()).equals(expected),file+' returned a different build');
     }
   }
 }));

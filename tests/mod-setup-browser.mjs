@@ -23,8 +23,8 @@ try {
         continue;
       }
       const stem = 'mods/igso-'+loader.toLowerCase()+'-'+version;
-      assert.equal(await jar.getAttribute('href'),stem+'.jar');
-      assert.equal(await publicPage.getByRole('link',{name:'Download ZIP',exact:true}).getAttribute('href'),stem+'.zip');
+      assert.equal(await jar.getAttribute('href'),stem+'.jar'+(loader==='Fabric'?'?v=1.1.0':''));
+      assert.equal(await publicPage.getByRole('link',{name:'Download ZIP',exact:true}).getAttribute('href'),stem+'.zip'+(loader==='Fabric'?'?v=1.1.0':''));
     }
   }
   const saved = publicPage.waitForEvent('download');
@@ -81,7 +81,7 @@ try {
       await modal.waitFor({state:'hidden'});
       if (version === '1.21.4') {
         await page.getByRole('heading',{name:loader+' '+version+' monitoring'}).waitFor();
-        assert.equal(await page.getByRole('link',{name:'Download JAR',exact:true}).getAttribute('href'),'mods/igso-'+loader.toLowerCase()+'-'+version+'.jar');
+        assert.equal(await page.getByRole('link',{name:'Download JAR',exact:true}).getAttribute('href'),'mods/igso-'+loader.toLowerCase()+'-'+version+'.jar'+(loader==='Fabric'?'?v=1.1.0':''));
         await page.getByRole('button',{name:'Settings',exact:true}).click();
         await page.getByLabel('Minecraft version').selectOption('26.1.2');
         await page.getByRole('button',{name:'Save policy'}).click();
@@ -98,7 +98,7 @@ try {
       await page.getByRole('heading',{name:loader+' '+version+' monitoring'}).waitFor();
       const filename='igso-'+loader.toLowerCase()+'-'+version+'.jar';
       const jar=page.getByRole('link',{name:'Download JAR',exact:true});
-      assert.equal(await jar.getAttribute('href'),'mods/'+filename);
+      assert.equal(await jar.getAttribute('href'),'mods/'+filename+(loader==='Fabric'?'?v=1.1.0':''));
       const collector=page.getByRole('link',{name:'Download SQLite collector'});
       assert.equal(await collector.getAttribute('href'),'collector.zip');
       if (version === '1.20.1') {

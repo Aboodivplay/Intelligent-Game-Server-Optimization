@@ -19,8 +19,10 @@ for game, target in targets.items():
             assert mod.testzip() is None
             if loader == "fabric":
                 metadata = json.loads(mod.read("fabric.mod.json"))
-                assert metadata["environment"] == "server" and metadata["depends"]["minecraft"] == game
-                assert metadata["entrypoints"]["server"] == ["edu.petra.igso.mods.FabricMonitor"]
+                assert metadata["version"] == "1.1.0" and metadata["environment"] == "*" and metadata["depends"]["minecraft"] == game
+                assert metadata["entrypoints"] == {"main": ["edu.petra.igso.mods.FabricMonitor"]}
+                entry = mod.read("edu/petra/igso/mods/FabricMonitor.class")
+                assert b"net/fabricmc/api/ModInitializer" in entry and b"onInitializeServer" not in entry, jar.name
             else:
                 metadata = tomllib.loads(mod.read("META-INF/mods.toml").decode())
                 dependencies = {row["modId"]: row for row in metadata["dependencies"]["igso_monitor"]}

@@ -1,6 +1,6 @@
 # Intelligent Game Server Optimization
 
-The dashboard connects a Forge or Fabric Minecraft server to a private workspace. The website runs on GitHub Pages. Supabase handles accounts, telemetry storage and the workspace API.
+The dashboard connects a Forge or Fabric Minecraft server to a private workspace. For Fabric singleplayer, install the mod in the launcher profile that owns the world. Copy the dashboard configuration to that profile’s `config/igso.properties`, then restart Minecraft and enter the world. The website runs on GitHub Pages. Supabase handles accounts, telemetry storage and the workspace API.
 
 ## Choose a Minecraft version
 

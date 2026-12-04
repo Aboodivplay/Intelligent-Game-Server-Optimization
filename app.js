@@ -1,10 +1,11 @@
+import { pairWorld } from './pairing.js?v=connector-21';
 import { manageInvites, bindShared, sharedPage } from './sharing.js?v=auth-20261128b';
-import { agentConfig, loaderField } from './monitoring.js?v=mods-20261202';
+import { agentConfig, loaderField } from './monitoring.js?v=connector-21';
 import { showAccountSecurity } from './account-security.js?v=auth-20261128b';
 import { api, openApp, escapeHtml as safe, download, agentEndpoint } from './api.js?v=auth-20261128b';
 import { readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './session.js?v=auth-20261128b';
-import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=mods-20261202';
-import { versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=mods-20261202';
+import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=connector-21';
+import { versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-21';
 
 // Only navigation and current UI state live here. Server records come from the API.
 let user = null;
@@ -325,6 +326,20 @@ function showAgentConfig(server, key) {
 }
 
 function connectServer() {
+  openWorldPairing(null);
+}
+
+function openWorldPairing(server) {
+  pairWorld({server, showModal, manual:server ? null : manualServer, connected:async id => {
+    serverId = id;
+    activeTab = 'Overview';
+    await loadDashboard();
+    drawDashboard();
+    toast('World connected.');
+  }});
+}
+
+function manualServer() {
   showModal(`<h2>Connect a Minecraft server</h2>
     <p>Choose the software and Minecraft version already running on your server.</p>
     <form id="new-server-form">
@@ -476,6 +491,7 @@ function bindControls(scope = document) {
       await loadDashboard(); drawDashboard(); toast('Manual override policy saved.');
     } catch (error) { toast(error.message); }
   });
+  scope.querySelector('#pair-existing')?.addEventListener('click', () => openWorldPairing(selectedServer()));
   scope.querySelector('#rotate-key')?.addEventListener('click', () => {
     showModal('<h2>Replace the agent key?</h2><p>The current key will stop working immediately. Download the new configuration and replace it on your server to reconnect.</p><div class="actions"><button class="button" data-close>Cancel</button><button class="button danger" id="confirm-rotation">Replace key</button></div>');
     document.querySelector('#confirm-rotation').onclick = async event => {

@@ -23,14 +23,59 @@ try {
         continue;
       }
       const stem = 'mods/igso-'+loader.toLowerCase()+'-'+version;
-      assert.equal(await jar.getAttribute('href'),stem+'.jar'+(loader==='Fabric'?'?v=1.1.0':''));
-      assert.equal(await publicPage.getByRole('link',{name:'Download ZIP',exact:true}).getAttribute('href'),stem+'.zip'+(loader==='Fabric'?'?v=1.1.0':''));
+      assert.equal(await jar.getAttribute('href'),stem+'.jar?v=2.1.0');
+      assert.equal(await publicPage.getByRole('link',{name:'Download ZIP',exact:true}).getAttribute('href'),stem+'.zip?v=2.1.0');
     }
   }
   const saved = publicPage.waitForEvent('download');
   await publicPage.getByRole('link',{name:'Download ZIP',exact:true}).click();
   assert.equal((await saved).suggestedFilename(),'igso-fabric-26.3.zip');
   await publicPage.close();
+
+  // Use the form as an owner for both the first connection and a later re-pair.
+  const pairingPage = await browser.newPage();
+  const pairedServer = {id:'7da57021-43d2-49f2-9b87-ed341ae8448f',name:'LAN survival',loader:'Fabric',minecraftVersion:'26.3',threshold:80};
+  let linked = false;
+  let claims = 0;
+  let statusChecks = 0;
+  const testCode = 'TEST-1234-5678-90AB-CDEF';
+  await pairingPage.route('**/api/**',async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path === '/api/auth/me') return route.fulfill({json:{user:{id:'owner',name:'Admin'}}});
+    if (path === '/api/dashboard') return route.fulfill({json:{servers:linked?[pairedServer]:[],telemetry:[],audit:[],commands:[],playerStates:[]}});
+    if (path === '/api/pairings' && req.method() === 'POST') {
+      const expected = claims === 0 ? {name:pairedServer.name} : {serverId:pairedServer.id};
+      assert.deepEqual(req.postDataJSON(),{code:testCode,...expected});
+      claims++;
+      statusChecks = 0;
+      return route.fulfill({status:202,json:{requestId:'request',expiresAt:new Date(Date.now()+60000).toISOString()}});
+    }
+    if (path === '/api/pairings/request') {
+      if (++statusChecks === 1) return route.fulfill({json:{state:'pending'}});
+      linked = true;
+      return route.fulfill({json:{state:'connected',serverId:pairedServer.id}});
+    }
+    return route.fulfill({status:404,json:{error:'Unexpected pairing request'}});
+  });
+  await pairingPage.goto(origin+'/#minecraft');
+  for (const existing of [false,true]) {
+    if (existing) {
+      await pairingPage.getByRole('button',{name:'Settings',exact:true}).click();
+      await pairingPage.getByRole('button',{name:'Pair this world',exact:true}).click();
+    } else {
+      await pairingPage.locator('#connect-server').click();
+      await pairingPage.getByLabel('World name on dashboard').fill(pairedServer.name);
+    }
+    await pairingPage.getByLabel('Minecraft pairing code').fill(testCode);
+    await pairingPage.getByRole('button',{name:'Pair world',exact:true}).click();
+    await pairingPage.getByText(/Waiting for your world/).waitFor();
+    await pairingPage.getByRole('dialog').waitFor({state:'hidden'});
+    await pairingPage.getByText('World connected.',{exact:true}).waitFor();
+    assert.equal(statusChecks,2);
+  }
+  assert.equal(claims,2);
+  await pairingPage.close();
   for (const loader of ['Forge','Fabric']) {
     for (const version of ['1.20.1','1.21.4','26.3']) {
       const page = await browser.newPage();
@@ -64,6 +109,7 @@ try {
       });
       await page.goto(origin+'/#minecraft');
       await page.locator('#connect-server').click();
+      await page.getByRole('button',{name:'Manual setup'}).click();
       await page.getByLabel('Server name').fill(serverName);
       await page.getByLabel('Server software').selectOption(loader);
       await page.getByLabel('Minecraft version').selectOption(version);
@@ -81,7 +127,7 @@ try {
       await modal.waitFor({state:'hidden'});
       if (version === '1.21.4') {
         await page.getByRole('heading',{name:loader+' '+version+' monitoring'}).waitFor();
-        assert.equal(await page.getByRole('link',{name:'Download JAR',exact:true}).getAttribute('href'),'mods/igso-'+loader.toLowerCase()+'-'+version+'.jar'+(loader==='Fabric'?'?v=1.1.0':''));
+        assert.equal(await page.getByRole('link',{name:'Download JAR',exact:true}).getAttribute('href'),'mods/igso-'+loader.toLowerCase()+'-'+version+'.jar?v=2.1.0');
         await page.getByRole('button',{name:'Settings',exact:true}).click();
         await page.getByLabel('Minecraft version').selectOption('26.1.2');
         await page.getByRole('button',{name:'Save policy'}).click();
@@ -98,7 +144,7 @@ try {
       await page.getByRole('heading',{name:loader+' '+version+' monitoring'}).waitFor();
       const filename='igso-'+loader.toLowerCase()+'-'+version+'.jar';
       const jar=page.getByRole('link',{name:'Download JAR',exact:true});
-      assert.equal(await jar.getAttribute('href'),'mods/'+filename+(loader==='Fabric'?'?v=1.1.0':''));
+      assert.equal(await jar.getAttribute('href'),'mods/'+filename+'?v=2.1.0');
       const collector=page.getByRole('link',{name:'Download SQLite collector'});
       assert.equal(await collector.getAttribute('href'),'collector.zip');
       if (version === '1.20.1') {

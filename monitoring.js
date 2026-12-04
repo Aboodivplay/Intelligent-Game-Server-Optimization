@@ -23,9 +23,8 @@ export function modDownloads(loader, version) {
     return `<p class="notice amber">${noForge ? 'Forge did not publish a loader for this Minecraft release.' : 'A monitoring build for this combination is not available.'}${alternative}</p>`;
   }
   const file = `igso-${loader.toLowerCase()}-${version}`;
-  const revision = loader === 'Fabric' ? '?v=1.1.0' : '';
-  return `<div class="actions"><a class="button primary" href="mods/${file}.jar${revision}" download>Download JAR</a>
-    <a class="button" href="mods/${file}.zip${revision}" download>Download ZIP</a></div>
+  return `<div class="actions"><a class="button primary" href="mods/${file}.jar?v=2.1.0" download>Download JAR</a>
+    <a class="button" href="mods/${file}.zip?v=2.1.0" download>Download ZIP</a></div>
     <p class="field-hint">If your browser blocks the JAR, download the ZIP and extract <code>${file}.jar</code>.
     <a class="text-link" href="https://github.com/Aboodivplay/Intelligent-Game-Server-Optimization/raw/refs/heads/main/mods/${file}.zip">GitHub ZIP mirror</a></p>`;
 }
@@ -37,11 +36,11 @@ export function modGuide(server) {
   const downloads = modDownloads(loader, version);
   if (!publishedMods[loader]?.includes(version)) return `<section class="panel panel-pad"><h2>${safe(loader)} ${safe(version)} monitoring</h2>${downloads}<a class="button" href="downloads.html">Browse all versions</a></section>`;
   return `<section class="panel panel-pad"><h2>${safe(loader)} ${safe(version)} monitoring</h2>
-    ${downloads}<p><a class="text-link" href="downloads.html?loader=${safe(loader)}&amp;version=${safe(version)}">Browse all versions</a></p>
-    <ol><li>${loader === 'Fabric' ? 'For singleplayer, close Minecraft and open the launcher profile that owns your world. In Modrinth, use the profile’s Open folder option. For a dedicated server, stop it and open its server folder.' : 'Stop the dedicated server and open its server folder.'} Place <code>${safe(jar)}</code> in <code>mods/</code>.
-    ${loader==='Fabric' ? '<a class="text-link" href="https://modrinth.com/mod/fabric-api/versions?g='+safe(version)+'">Install Fabric API for this Minecraft version</a> alongside it.' : ''}</li>
-    <li>Copy the private file from registration into <code>config/igso.properties</code> in that same folder. If the browser added a number to the filename, rename the copy to <code>igso.properties</code>. The dashboard supplies the endpoint and key. In Settings, Replace agent key downloads a fresh configuration if needed.</li>
-    <li>${loader === 'Fabric' ? 'Restart Minecraft and open your world, or start the dedicated server. Keep singleplayer unpaused. A remote multiplayer server needs its own installation by the host.' : 'Start the server.'} Overview shows CPU, heap, TPS, MSPT, entities and players after the first sample.</li></ol>
+    <p>IGSO Minecraft Connector 2.1.0 sends performance readings from the host to this dashboard.</p>${downloads}<p><a class="text-link" href="downloads.html?loader=${safe(loader)}&amp;version=${safe(version)}">Browse all versions</a></p>
+    <ol><li>Close Minecraft and open the launcher profile that hosts your world. For a dedicated server, stop it and open the server folder. Put <code>${safe(jar)}</code> in <code>mods/</code>.
+    ${loader==='Fabric' ? '<a class="text-link" href="https://modrinth.com/mod/fabric-api/versions?g='+safe(version)+'">Install the matching Fabric API</a> alongside it.' : ''}</li>
+    <li>Start Minecraft and enter your world as its host, or join the dedicated server as an operator. Click the private code in chat to copy it. Previously linked installations reconnect automatically.</li>
+    <li>Choose <b>Connect server → Pair with code</b> or, for an existing dashboard server, <b>Settings → Pair this world</b>. Enter the code and keep the world unpaused. The connector saves <code>config/igso.properties</code> and Overview shows the first readings.</li></ol>
     <details><summary>Agent configuration format</summary><pre class="code">endpoint=${safe(agentEndpoint())}
 server-id=${safe(server.id)}
 agent-key=YOUR_PRIVATE_AGENT_KEY

@@ -99,6 +99,7 @@ try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
 
     await page.locator('#connect-server').click();
+    await page.getByRole('button', {name:'Manual setup'}).click();
     assert.deepEqual(await page.locator('#server-loader option').evaluateAll(options => options.map(option => option.value)), ['', 'Forge', 'Fabric']);
     assert.deepEqual(await page.locator('#minecraft-version option').evaluateAll(options => options.map(option => option.value)), [
       '',

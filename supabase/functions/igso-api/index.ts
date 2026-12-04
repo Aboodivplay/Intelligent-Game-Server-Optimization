@@ -1,3 +1,4 @@
+import { worldPairing } from './world-pairing.ts';
 import { minecraftVersions, minecraftLoaders } from './minecraft-versions.js';
 import { predictServerRisk } from './prediction.js';
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
@@ -189,6 +190,11 @@ Deno.serve(async request => {
     if (request.method === 'OPTIONS') return reply({}, 200, origin);
     const path = new URL(request.url).pathname.split('/igso-api')[1] || '/';
     const token = request.headers.get('authorization')?.replace(/^Bearer /, '') || '';
+    const pairing = (actor: string | null) => worldPairing(request,path,token,actor,{
+      admin, body, hash, checked, reject, checkLoader, checkMinecraftVersion,
+      reply: (data: unknown, status: number) => reply(data,status,origin),
+    });
+    if (path === '/pairings/finish' && request.method === 'POST') return (await pairing(null))!;
     if (path === '/telemetry' && request.method === 'POST') {
       // A distinct server key permits ingestion only, never dashboard access.
       if (!/^[a-f0-9]{64}$/.test(token)) reject('Invalid agent credentials.', 401);
@@ -215,6 +221,10 @@ Deno.serve(async request => {
       return reply({ code: 'mfa_required', error: 'Sign in again and complete account verification.' }, 403, origin);
     }
     const userId = identity.data.user.id;
+    if (path === '/pairings' || path.startsWith('/pairings/')) {
+      const result = await pairing(userId);
+      if (result) return result;
+    }
     const access = await invitationRoutes(request,path,identity.data.user,origin,userClient);
     if (access) return access;
     if (path === '/audit/clear' && request.method === 'POST') {

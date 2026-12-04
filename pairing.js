@@ -1,0 +1,52 @@
+import { api, escapeHtml as safe } from './api.js?v=auth-20261128b';
+
+// The public code goes to the owner's dashboard. The world keeps its private proof on disk.
+export function pairWorld({ server, showModal, manual, connected }) {
+  showModal(`<h2>Pair with code</h2>
+    <p>Open the world with the IGSO connector installed. Click the private code in Minecraft chat to copy it. On a dedicated server, join as an operator.</p>
+    <form id="world-pair-form">
+      ${server ? `<p>Pair with <strong>${safe(server.name)}</strong>. Its previous key will stop working when this world confirms.</p>` :
+        '<label for="pair-name">World name on dashboard</label><input id="pair-name" name="name" required minlength="2" maxlength="60">'}
+      <label for="pair-code">Minecraft pairing code</label>
+      <input id="pair-code" name="code" required maxlength="40" autocomplete="off" spellcheck="false" placeholder="Paste the code from Minecraft">
+      <p id="pair-status" role="status"></p>
+      <div class="actions"><button class="button primary" type="submit">Pair world</button>
+      ${manual ? '<button class="button" id="manual-server" type="button">Manual setup</button>' : ''}
+      <button class="button" type="button" data-pair-close>Close</button></div>
+    </form>`);
+  const form = document.querySelector('#world-pair-form');
+  const modal = form.closest('dialog');
+  const status = form.querySelector('#pair-status');
+  form.querySelector('[data-pair-close]').onclick = () => modal.close();
+  if (manual) form.querySelector('#manual-server').onclick = manual;
+  const visible = () => form.isConnected && modal.open;
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const button = form.querySelector('[type=submit]');
+    button.disabled = true;
+    const fields = new FormData(form);
+    try {
+      const result = await api('/pairings',{method:'POST',body:JSON.stringify({
+        code: fields.get('code'), ...(server ? {serverId:server.id} : {name:fields.get('name')}),
+      })});
+      if (!visible()) return;
+      status.textContent = 'Waiting for your world. Keep it open and unpaused with the host or an operator online.';
+      const deadline = Date.parse(result.expiresAt);
+      while (visible() && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve,2500));
+        if (!visible()) return;
+        const state = await api('/pairings/'+encodeURIComponent(result.requestId));
+        if (!visible()) return;
+        if (state.state === 'connected') {
+          modal.close();
+          await connected(state.serverId);
+          return;
+        }
+        if (state.state === 'expired') break;
+      }
+      if (visible()) status.textContent = 'Code expired. Copy the new code shown in Minecraft.';
+    } catch (error) {
+      if (visible()) status.textContent = error.message;
+    } finally { button.disabled = false; }
+  };
+}

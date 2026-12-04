@@ -1,5 +1,6 @@
 import { publishedMods } from '../mods/catalog.js';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { config } from '../config.js';
 
@@ -27,6 +28,16 @@ const dashboard = await fetch(config.supabaseUrl + '/functions/v1/' + config.fun
 assert.equal(dashboard.status, 401);
 assert.equal(dashboard.headers.get('access-control-allow-origin'), origin);
 console.log('Pages and Auth responded. The workspace rejected a request without a session.');
+
+const pairingUrl = config.supabaseUrl + '/functions/v1/' + config.functionName + '/pairings';
+const anonymousClaim = await fetch(pairingUrl, {method:'POST', headers:{Origin:origin,'Content-Type':'application/json'}, body:'{}'});
+assert.equal(anonymousClaim.status,401);
+const unlinked = await fetch(pairingUrl+'/finish', {
+  method:'POST', headers:{Authorization:'Bearer '+randomBytes(32).toString('hex'),'Content-Type':'application/json'},
+  body:JSON.stringify({minute:Math.floor(Date.now()/60000),loader:'Fabric',minecraftVersion:'26.3'}),
+});
+assert.equal(unlinked.status,202);
+assert.deepEqual(await unlinked.json(),{state:'pending'});
 
 // An expired confirmation exercises the redirect without sending an email or using a real login code.
 for (const explicit of [false, true]) {
@@ -56,7 +67,7 @@ await Promise.all(Object.entries(publishedMods).map(async ([loader,versions]) =>
     for (const extension of ['jar','zip']) {
       const file = 'mods/igso-'+loader.toLowerCase()+'-'+version+'.'+extension;
       const url = new URL(file, config.websiteUrl);
-      if (loader === 'Fabric') url.searchParams.set('v', '1.1.0');
+      url.searchParams.set('v', '2.1.0');
       const response = await fetch(url);
       assert.equal(response.status,200,file);
       const expected = await readFile(new URL('../'+file,import.meta.url));

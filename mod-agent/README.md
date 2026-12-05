@@ -1,6 +1,6 @@
 # IGSO Minecraft Connector
 
-Install the matching loader and Minecraft version on the computer hosting the world. For a Fabric singleplayer world, put the JAR in the launcher's profile `mods/` folder and the downloaded `igso.properties` in that same profile's `config/` folder. In Minecraft, click the private code in chat to copy it. Sign in to the IGSO dashboard, choose **Connect server → Pair with code**, enter a server name and paste the code. Keep the world open until it connects. On a dedicated server, join as a listed operator. For a dedicated server use its `mods/` and `config/` folders. Players joining someone else's server need the host to install the mod there.
+Install the matching loader and Minecraft version on the computer hosting the world. For a Fabric singleplayer world, put the JAR in the launcher's profile `mods/` folder . In Minecraft, click the private code in chat to copy it. Sign in to the IGSO dashboard, choose **Connect server → Pair with code**, enter a server name and paste the code. Keep the world open until it connects. On a dedicated server, join as a listed operator. For a dedicated server use its `mods/` and `config/` folders. Players joining someone else's server need the host to install the mod there.
 
 [Download a monitoring mod](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/downloads.html). Choose a JAR, or download the ZIP and extract the single JAR inside it. Both contain the same compiled mod.
 
@@ -12,18 +12,18 @@ Fabric builds cover every stable Java Edition release from 1.20.1 through 26.3. 
 | 1.20.5 through 1.21.11 | 21 |
 | 26.1 through 26.3 | 25 |
 
-On first world start the connector creates `config/igso.properties`. After code pairing it saves the private telemetry credentials there automatically. Existing configurations are supported. For manual registration, place the downloaded file in that same location. The dashboard supplies the endpoint, server ID and private agent key when registering a connection or replacing its key. Minecraft does not generate the key. Restart to read the file. For local SQLite collection, point `endpoint` at the collector's loopback telemetry route.
+On first world start the connector creates `config/igso-worlds/{world}/igso.properties`. After code pairing it saves the private telemetry credentials there automatically. The first upgrade from a shared profile configuration requires one new pairing for each save. Reopening the same world reuses its credentials. For manual registration, place the downloaded file in that same location. The dashboard supplies the endpoint, server ID and private agent key when registering a connection or replacing its key. Code pairing derives the private credential after the owner approves the world. Restart to read the file. For local SQLite collection, point `endpoint` at the collector's loopback telemetry route.
 
 ```properties
 endpoint=https://YOUR_PROJECT.supabase.co/functions/v1/igso-api/telemetry
 server-id=YOUR_SERVER_UUID
 agent-key=YOUR_64_CHARACTER_AGENT_KEY
-interval-seconds=2
+interval-seconds=1
 ```
 
-The interval accepts 1 to 5 seconds. Server tick callbacks capture observed TPS, the game's average milliseconds per tick, loaded entity and player counts, system CPU load and JVM heap usage. When a dedicated server pauses its simulation, sample collection pauses too. No player names, chat, coordinates or commands are collected.
+The interval accepts 1 to 5 seconds. Server tick callbacks capture observed TPS, the game's average milliseconds per tick, loaded entity and player counts, system CPU load and JVM heap usage. When a dedicated server pauses its simulation, sample collection pauses too. The live map reports non-operator player names, coordinates, dimensions and a five-by-five grid of loaded chunk heights separately from historic telemetry.
 
-The connector only reads aggregate server measurements and posts them to the configured endpoint. On its first accepted sample it logs “IGSO connection established.” It registers no items, entities, game commands or gameplay changes.
+Server crash reports are reduced to exception types and stack locations. A hard stop may delay delivery until the next launch. On its first accepted sample it logs “IGSO connection established.” It registers no items, entities, game commands or gameplay changes.
 
 One background worker sends timestamped samples with stable IDs. It retries transport failures, HTTP 408, 429 and 5xx responses after 1, 2, 4 and then 8 seconds. At most 120 samples wait in memory, plus one in flight. When full, the oldest waiting sample is replaced. Outstanding samples are discarded when the server shuts down.
 

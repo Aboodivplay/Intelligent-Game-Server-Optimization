@@ -14,7 +14,9 @@ import java.util.regex.*;
 final class CrashReports implements AutoCloseable {
     private static final Pattern FILE = Pattern.compile("crash-(\\d{4}-\\d{2}-\\d{2}_\\d{2}\\.\\d{2}\\.\\d{2})-server\\.txt");
     private static final Pattern ERROR = Pattern.compile("^(?:Caused by: )?(?:[\\w.]+/)?([\\w.$]+(?:Exception|Error))(?::|$)");
-    private static final Pattern FRAME = Pattern.compile("^\\s*at (?:[\\w.@+-]+/)*([\\w.$]+)\\(");
+    private static final Pattern FRAME = Pattern.compile("^\\s*at (?:[\\w.@+-]+/+)*([\\w.$]+)\\(");
+    private static final Pattern ATTRIBUTE = Pattern.compile("Can't find attribute ([a-z0-9_.-]{1,60}:[a-z0-9_./-]{1,80})");
+    private static final Pattern ENTITY = Pattern.compile("(?m)^\\s*Entity Type: ([a-z0-9_.-]{1,60}:[a-z0-9_./-]{1,80})\\b");
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss");
     private final LinkSettings settings;
     private final Path state;
@@ -99,6 +101,10 @@ final class CrashReports implements AutoCloseable {
         }
         if (errors.size()==0 && frames.size()==0) return null;
         JsonObject report = new JsonObject();
+        Matcher attribute = ATTRIBUTE.matcher(text);
+        if (attribute.find()) report.addProperty("missingAttribute",attribute.group(1));
+        Matcher entity = ENTITY.matcher(text);
+        if (category.equals("ticking_entity") && entity.find()) report.addProperty("entityType",entity.group(1));
         report.addProperty("category",category);
         report.add("exceptions",errors);
         report.add("frames",frames);

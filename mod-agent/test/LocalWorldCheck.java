@@ -38,6 +38,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
             if (match.find()) shown.set(match.group());
         });
         AtomicReference<JsonObject> observed = new AtomicReference<>();
+        AtomicReference<JsonObject> crash = new AtomicReference<>();
         HttpServer receiver = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         receiver.createContext("/pairings/finish", exchange -> {
             try {
@@ -64,7 +65,8 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                 }
                 String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 JsonObject sample = JsonParser.parseString(body).getAsJsonObject();
-                if (sample.get("players").getAsInt() >= 1) observed.set(sample);
+                if (sample.has("event")) crash.set(sample);
+                else if (sample.get("players").getAsInt() >= 1) observed.set(sample);
                 exchange.sendResponseHeaders(201, -1);
             } finally {
                 exchange.close();
@@ -95,7 +97,23 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                 if (saved.containsKey("pairing-secret") || !serverId.equals(saved.getProperty("server-id"))
                         || !key.get().equals(saved.getProperty("agent-key"))) throw new AssertionError("Config was not linked");
                 System.out.println("IGSO world pairing: owner chat code, automatic config and authenticated player telemetry passed.");
+                if (row.get("intervalSeconds").getAsInt()!=1) throw new AssertionError("Unexpected cadence");
+                String clock = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss"));
+                Path reports = Files.createDirectories(Path.of("crash-reports"));
+                Files.writeString(reports.resolve("crash-"+clock+"-server.txt"),
+                    "---- Minecraft Crash Report ----\nDescription: Ticking entity\n"
+                    +"java.lang.IllegalArgumentException: Can't find attribute example:test_attribute\n"
+                    +"\tat knot//example.mob.tick(Mob.java:10)\nA detailed walkthrough\n"
+                    +"Entity Type: example:creature\nPlayer: private-example-value\n");
             }
+            for (int i=0; i<100 && crash.get()==null; i++) Thread.sleep(100);
+            JsonObject diagnostic=crash.get();
+            if (diagnostic==null || diagnostic.toString().contains("private-example-value")
+                || !"example:test_attribute".equals(diagnostic.get("missingAttribute").getAsString())
+                || !"example:creature".equals(diagnostic.get("entityType").getAsString())
+                || !"example.mob.tick".equals(diagnostic.getAsJsonArray("frames").get(0).getAsString()))
+                throw new AssertionError("Missing sanitized crash evidence");
+            System.out.println("IGSO: one-second samples, host position excluded, authenticated crash excerpt received.");
         } finally {
             System.clearProperty("igso.api.url");
             receiver.stop(0);

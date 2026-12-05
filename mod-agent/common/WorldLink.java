@@ -97,7 +97,10 @@ final class WorldLink {
             sample.addProperty("mspt", mspt);
             sample.addProperty("players", server.getPlayerCount());
             sample.addProperty("entities", WorldMetrics.entities(server));
-            sample.add("playerMap", PlayerMap.snapshot(server));
+            try { sample.add("playerMap", PlayerMap.snapshot(server)); }
+            catch (RuntimeException | LinkageError mapUnavailable) {
+                // A third-party block may fail to provide a map color. Keep the measurements flowing.
+            }
             sender.offer(sample.toString());
         } catch (RuntimeException | LinkageError failure) {
             // A failed sensor must not interrupt a world tick. Retry on the next world open.

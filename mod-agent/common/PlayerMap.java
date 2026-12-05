@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/** Samples already loaded chunks. Operators and the local host are removed before serialization. */
+/** Samples already loaded chunks. Only host-paired links may include operators. */
 final class PlayerMap {
     private static final String HEX = "0123456789abcdef";
 
@@ -27,7 +27,8 @@ final class PlayerMap {
         }
         return pixels.toString();
     }
-    static JsonObject snapshot(MinecraftServer server) {
+    // Build one private snapshot for this world using the access mode of its saved pairing.
+    static JsonObject snapshot(MinecraftServer server, boolean hostPaired) {
         JsonObject map = new JsonObject(), addons = new JsonObject();
         JsonArray players = new JsonArray();
         for (String id : new String[]{"xaerominimap","xaeroworldmap","journeymap"}) {
@@ -36,8 +37,15 @@ final class PlayerMap {
         }
         for (ServerLevel level : server.getAllLevels()) {
             for (ServerPlayer player : level.players()) {
-                if (players.size() >= 32 || WorldPairing.hiddenPlayer(server, player)) continue;
+                // Never transmit the integrated host's own position, even with cheats enabled.
+                if (players.size() >= 32 || WorldPairing.isHost(server, player)) continue;
+                // Refresh operator status on every tick that produces a sample.
+                boolean operator = WorldPairing.isOperator(server, player);
+                // Older or manually configured connections have no proof of host pairing.
+                if (operator && !hostPaired) continue;
                 JsonObject row = new JsonObject();
+                // Let the private dashboard distinguish operators from regular players.
+                row.addProperty("operator", operator);
                 row.addProperty("name",player.getName().getString());
                 row.addProperty("x",player.getBlockX()); row.addProperty("y",player.getBlockY()); row.addProperty("z",player.getBlockZ());
                 String dimension = level.dimension().toString();
@@ -53,6 +61,8 @@ final class PlayerMap {
                 players.add(row);
             }
         }
+        // Explain to a legacy owner why the operator cards are still hidden.
+        map.addProperty("hostPaired", hostPaired);
         map.add("players",players); map.add("addons",addons);
         return map;
     }

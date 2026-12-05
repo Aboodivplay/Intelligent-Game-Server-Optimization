@@ -94,6 +94,10 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                     Path paired = configs.filter(p -> p.getFileName().toString().equals("igso.properties")).findFirst().orElseThrow();
                     try (var in = Files.newBufferedReader(paired)) { saved.load(in); }
                 }
+                // A completed chat pairing must enable the new policy and erase its temporary code.
+                if (!"host-v1".equals(saved.getProperty("pairing-access")) || saved.containsKey("pairing-code")) throw new AssertionError("Missing host policy");
+                // The live map must carry the same policy as the saved host config.
+                if (!row.getAsJsonObject("playerMap").get("hostPaired").getAsBoolean()) throw new AssertionError("Missing host map flag");
                 if (saved.containsKey("pairing-secret") || !serverId.equals(saved.getProperty("server-id"))
                         || !key.get().equals(saved.getProperty("agent-key"))) throw new AssertionError("Config was not linked");
                 System.out.println("IGSO world pairing: owner chat code, automatic config and authenticated player telemetry passed.");

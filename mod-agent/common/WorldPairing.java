@@ -18,7 +18,7 @@ import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
-/** While unlinked, only the world owner or an explicit dedicated-server operator sees the code. */
+/** Pair from the local host’s chat or the dedicated host’s private configuration file. */
 final class WorldPairing implements AutoCloseable {
     private static final String API = "https://yggavdeekbljfqfyvfog.supabase.co/functions/v1/igso-api";
     private final Path file;
@@ -34,6 +34,8 @@ final class WorldPairing implements AutoCloseable {
     private long issued;
     private long nextCheck;
     private long nextPoll;
+    // Remember which code was written so a dedicated host only needs a file update on rotation.
+    private long published = -1;
 
     private WorldPairing(Path file, Properties values) {
         this.file = file;
@@ -57,9 +59,16 @@ final class WorldPairing implements AutoCloseable {
         return Path.of("config","igso-worlds",binding,"igso.properties");
     }
 
-    static boolean hiddenPlayer(MinecraftServer server, ServerPlayer player) {
-        return player.getGameProfile().equals(server.getSingleplayerProfile())
-            || server.getPlayerList().isOp(player.getGameProfile());
+    // The integrated game identifies the host by profile even when guests can use commands.
+    static boolean isHost(MinecraftServer server, ServerPlayer player) {
+        // A dedicated server has no local player who can prove ownership through chat.
+        return !server.isDedicatedServer() && player.getGameProfile().equals(server.getSingleplayerProfile());
+    }
+
+    // Use Minecraft's effective operator check so changes take effect on the next sample.
+    static boolean isOperator(MinecraftServer server, ServerPlayer player) {
+        // The build script adapts this lookup for releases using NameAndId.
+        return server.getPlayerList().isOp(player.getGameProfile());
     }
 
     static WorldPairing load(Path file) throws IOException {
@@ -70,6 +79,8 @@ final class WorldPairing implements AutoCloseable {
             Properties values = new Properties();
             values.setProperty("pairing-secret", HexFormat.of().formatHex(random));
             values.setProperty("pairing-issued", Long.toString(minute()));
+            // Fresh configurations only issue codes to the host.
+            values.setProperty("pairing-access", "host-v1");
             values.setProperty("interval-seconds", "1");
             String base = System.getProperty("igso.api.url", API).replaceFirst("/+$", "");
             values.setProperty("endpoint", LinkSettings.endpoint(base + "/telemetry").toString());
@@ -77,6 +88,21 @@ final class WorldPairing implements AutoCloseable {
         }
         Properties values = read(file);
         if (!values.containsKey("pairing-secret")) return null; // Existing manually provisioned files also work.
+        // Discard any pending proof that an older connector might have shown to an operator.
+        if (!"host-v1".equals(values.getProperty("pairing-access"))) {
+            // Start a new proof with 256 bits of random input.
+            byte[] random = new byte[32];
+            // Generate locally so the dashboard never chooses the host's secret.
+            new SecureRandom().nextBytes(random);
+            // Keep the proof in the private config between server restarts.
+            values.setProperty("pairing-secret", HexFormat.of().formatHex(random));
+            // Start the ten-minute pairing window now.
+            values.setProperty("pairing-issued", Long.toString(minute()));
+            // Mark this proof as issued through host-only pairing.
+            values.setProperty("pairing-access", "host-v1");
+            // Replace only the unpaired file after generating the new proof.
+            write(file, values, true);
+        }
         return new WorldPairing(file, values);
     }
 
@@ -125,6 +151,8 @@ final class WorldPairing implements AutoCloseable {
                     if (!secret.equals(values.getProperty("pairing-secret"))) return true;
                     values.remove("pairing-secret");
                     values.remove("pairing-issued");
+                    // Remove the readable code after the dashboard confirms the connection.
+                    values.remove("pairing-code");
                     values.setProperty("server-id", id);
                     values.setProperty("agent-key", digest("igso-agent-v1/" + secret));
                     write(file, values, true);
@@ -138,13 +166,12 @@ final class WorldPairing implements AutoCloseable {
         }
         List<ServerPlayer> admins = new ArrayList<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            // On LAN, enabling cheats for guests must not grant connector ownership.
-            boolean admin = server.isDedicatedServer() ? server.getPlayerList().getOps().get(player.getGameProfile()) != null
-                    : player.getGameProfile().equals(server.getSingleplayerProfile());
-            if (admin) admins.add(player);
+            // Only the local game host can receive the code in chat.
+            if (isHost(server, player)) admins.add(player);
         }
         notified.retainAll(admins.stream().map(ServerPlayer::getUUID).toList());
-        if (admins.isEmpty()) return false;
+        // A dedicated host can pair from disk without a player joining.
+        if (admins.isEmpty() && !server.isDedicatedServer()) return false;
         long current = minute();
         if (issued > current + 1 || current >= issued + 10) {
             Properties values = read(file);
@@ -153,6 +180,19 @@ final class WorldPairing implements AutoCloseable {
             values.setProperty("pairing-issued", Long.toString(issued));
             write(file, values, true);
             notified.clear();
+        }
+        // Publish the current dedicated code only to the private host configuration.
+        if (server.isDedicatedServer() && published != issued) {
+            // Read the current file in case the host installed a manual configuration.
+            Properties values = read(file);
+            // Reopen the link when the config has changed externally.
+            if (!secret.equals(values.getProperty("pairing-secret"))) return true;
+            // Only this short-lived value should be pasted into the dashboard.
+            values.setProperty("pairing-code", displayCode());
+            // Use the existing private temporary file and replace the old config in one move.
+            write(file, values, true);
+            // Avoid touching disk again until the code expires.
+            published = issued;
         }
         for (ServerPlayer player : admins) {
             if (notified.add(player.getUUID())) {

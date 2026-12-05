@@ -44,7 +44,8 @@ final class WorldLink {
             previous = now;
             sender = new TelemetrySender(settings);
         } catch (IOException | RuntimeException unavailable) {
-            LOG.log(System.Logger.Level.WARNING, "IGSO could not start. Check config/igso.properties and reopen the world.");
+            // Point the host to the folder used by per-world configurations.
+            LOG.log(System.Logger.Level.WARNING, "IGSO could not start. Check config/igso-worlds/ and reopen the world.");
         }
     }
 
@@ -97,7 +98,8 @@ final class WorldLink {
             sample.addProperty("mspt", mspt);
             sample.addProperty("players", server.getPlayerCount());
             sample.addProperty("entities", WorldMetrics.entities(server));
-            try { sample.add("playerMap", PlayerMap.snapshot(server)); }
+            // Legacy links keep sending regular readings while OP locations require host pairing.
+            try { sample.add("playerMap", PlayerMap.snapshot(server, settings.hostPaired)); }
             catch (RuntimeException | LinkageError mapUnavailable) {
                 // A third-party block may fail to provide a map color. Keep the measurements flowing.
             }

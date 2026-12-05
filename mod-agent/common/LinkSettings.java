@@ -14,12 +14,16 @@ final class LinkSettings {
     final UUID serverId;
     final String agentKey;
     final int seconds;
+    // Earlier versions allowed a dedicated operator to pair, so those keys cannot receive OP positions.
+    final boolean hostPaired;
 
     LinkSettings(Path file) throws IOException {
         Properties values = new Properties();
         try (Reader input = Files.newBufferedReader(file)) {
             values.load(input);
         }
+        // Only a completed host pairing enables operator locations.
+        hostPaired = "host-v1".equals(values.getProperty("pairing-access")) && !values.containsKey("pairing-secret");
         endpoint = endpoint(values.getProperty("endpoint", ""));
         serverId = UUID.fromString(values.getProperty("server-id", "").trim());
         agentKey = values.getProperty("agent-key", "").trim();

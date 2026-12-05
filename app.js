@@ -1,11 +1,12 @@
-import { pairWorld } from './pairing.js?v=connector-21';
-import { manageInvites, bindShared, sharedPage } from './sharing.js?v=auth-20261128b';
-import { agentConfig, loaderField } from './monitoring.js?v=connector-21';
-import { showAccountSecurity } from './account-security.js?v=auth-20261128b';
-import { api, openApp, escapeHtml as safe, download, agentEndpoint } from './api.js?v=auth-20261128b';
-import { readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './session.js?v=auth-20261128b';
-import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=connector-21';
-import { versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-21';
+import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=22';
+import { pairWorld } from './pairing.js?v=connector-22';
+import { manageInvites, bindShared, sharedPage } from './sharing.js?v=accounts-live-22';
+import { agentConfig, loaderField } from './monitoring.js?v=connector-22';
+import { showAccountSecurity } from './account-security.js?v=accounts-live-22';
+import { api, openApp, escapeHtml as safe, download, agentEndpoint } from './api.js?v=accounts-live-22';
+import { hasSavedSession, readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './session.js?v=accounts-live-22';
+import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=connector-22';
+import { forecastPanel, versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-22';
 
 // Only navigation and current UI state live here. Server records come from the API.
 let user = null;
@@ -88,6 +89,7 @@ function drawDashboard() {
   const main = app.querySelector('.workspace-main');
   if (!main) {
     app.innerHTML = dashboardShell(user, activeTab, content, [server?.loader, version].filter(Boolean).join(' '));
+    drawTerrain(app);
     animateSections();
     bindControls();
     return;
@@ -97,6 +99,7 @@ function drawDashboard() {
   const switched = main.dataset.view !== activeTab;
   main.dataset.view = activeTab;
   main.innerHTML = content;
+  drawTerrain(main);
   if (switched) {
     for (const button of app.querySelectorAll('.workspace-sidebar [data-tab]')) {
       const current = button.dataset.tab === activeTab;
@@ -532,7 +535,7 @@ function bindControls(scope = document) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     try {
-      await api('/servers/' + serverId, { method: 'PATCH', body: JSON.stringify({ name: fields.get('name'), threshold: Number(fields.get('threshold')), minecraftVersion: fields.get('minecraftVersion'), loader: fields.get('loader') }) });
+      await api('/servers/' + serverId, { method: 'PATCH', body: JSON.stringify({ name: fields.get('name'), threshold: Number(fields.get('threshold')), riskEmail:fields.has('riskEmail'), minecraftVersion: fields.get('minecraftVersion'), loader: fields.get('loader') }) });
       await loadDashboard(); drawDashboard(); toast('Server policy saved.');
     } catch (error) { toast(error.message); }
   });
@@ -540,6 +543,7 @@ function bindControls(scope = document) {
 
 // Refresh only the live workspace. Do not erase forms or let an API failure leave stale live readings.
 setInterval(async () => {
+  if (['Predictions','Live players'].includes(activeTab) && location.hash==='#minecraft') return;
   if (refreshShared && !document.hidden) return refreshShared();
   if (location.hash !== '#minecraft' || !user || document.hidden || requestInProgress || modal.open || ['Settings', 'Agent setup'].includes(activeTab)) return;
   if (document.activeElement?.closest('.workspace-main button:focus-visible, input, select, textarea')) return;
@@ -551,6 +555,41 @@ setInterval(async () => {
   finally { requestInProgress = false; }
 }, 5000);
 
+app.addEventListener('click',event=>{
+  const button=event.target.closest?.('[data-xaero-waypoint]');
+  if (!button) return;
+  const picker=document.createElement('input');
+  picker.type='file'; picker.accept='.txt';
+  toast('Choose a waypoints.txt from this Xaero installation to match its format.');
+  exportWaypoint(JSON.parse(button.dataset.xaeroWaypoint),picker,download,toast);
+});
+let monitorTick=0, monitorBusy=false;
+setInterval(async()=>{
+  const tab=activeTab,id=serverId,owner=user;
+  if (monitorBusy || !owner || !id || location.hash!=='#minecraft' || document.hidden || modal.open || !['Predictions','Live players'].includes(tab)) return;
+  const reports=tab==='Predictions' && monitorTick++%5===0;
+  const same=()=>owner===user && id===serverId && location.hash==='#minecraft' && tab===activeTab;
+  monitorBusy=true;
+  try {
+    const live=await api('/servers/'+encodeURIComponent(id)+'/monitor'+(reports?'?reports=1':''));
+    if (!same()) return;
+    const element=document.querySelector(tab==='Predictions'?'#live-risk':'#live-player-map');
+    if (element) {
+      const html=tab==='Predictions'?forecastPanel(live.prediction,selectedServer()):playersPanel(live.playerMap,selectedServer(),live.playerCount);
+      if(element.dataset.last!==html){element.innerHTML=html;element.dataset.last=html;drawTerrain(element);}
+    }
+    if (reports) {
+      const panel=document.querySelector('#crash-reports'), html=crashPanel(live);
+      if (panel && panel.dataset.last!==html) {panel.innerHTML=html;panel.dataset.last=html;}
+    }
+  } catch(error) {
+    if (!same()) return;
+    if (error.status===401 || error.code==='mfa_required') return showWorkspaceError(error);
+    const element=document.querySelector(tab==='Predictions'?'#live-risk':'#live-player-map');
+    if (element) { delete element.dataset.last; element.textContent='Live updates temporarily unavailable. Reconnecting…'; }
+  } finally {monitorBusy=false;}
+},1000);
+window.addEventListener('igso-signed-out',()=>{user=null;serverId='';loadedServerId='';dashboard={servers:[],telemetry:[],audit:[]};modal.close();location.hash='login';renderRoute();});
 window.addEventListener('hashchange', renderRoute);
 document.addEventListener('visibilitychange', () => {
   document.body.classList.toggle('motion-paused', document.hidden);
@@ -568,8 +607,16 @@ async function start() {
     finishLogin(emailAction.user, emailAction.recovery);
   } else {
     try { user = (await api('/auth/me')).user; }
-    catch { user = null; }
+    catch {
+      user=null;
+      if (hasSavedSession() && ['#games','#minecraft','#shared','#login'].includes(location.hash)) {
+        app.innerHTML='<section class="empty-state"><h2>Reconnecting to your account</h2><p>Your sign-in is saved on this browser.</p><button class="button primary" id="resume-session">Try again</button></section>';
+        document.querySelector('#resume-session').onclick=start;
+        return;
+      }
+    }
   }
+  if (user && !emailAction && location.hash==='#login') location.hash='games';
   emailLinkMessage = emailAction?.linkError || '';
   await renderRoute();
 }

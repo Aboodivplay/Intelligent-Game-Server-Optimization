@@ -21,6 +21,39 @@ async function checkPan(element) {
 
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
+  // Exercise the production sign-in path in Chrome with a disposable account service.
+  const sessionPage = await browser.newPage();
+  const account = {id:'fixture-owner',email:'owner@example.invalid',factors:[]};
+  let logins=0;
+  await sessionPage.route('https://workspace.example.invalid/**',async route=>{
+    const url=new URL(route.request().url());
+    const response=await sessionPage.request.get('http://127.0.0.1:4173'+url.pathname+url.search);
+    await route.fulfill({response});
+  });
+  await sessionPage.route('https://*.supabase.co/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    const headers={'access-control-allow-origin':'*','access-control-allow-headers':'apikey,content-type,authorization','access-control-allow-methods':'GET,POST,OPTIONS'};
+    if (route.request().method()==='OPTIONS') return route.fulfill({status:200,headers});
+    if (path.endsWith('/token')) {
+      logins++;
+      return route.fulfill({headers,json:{access_token:'fixture-access',refresh_token:'fixture-refresh',expires_in:3600,user:account}});
+    }
+    if (path.endsWith('/user')) return route.fulfill({headers,json:account});
+    return route.fulfill({headers,json:{servers:[],telemetry:[],audit:[]}});
+  });
+  await sessionPage.goto('https://workspace.example.invalid/#login');
+  await sessionPage.locator('#email').fill(account.email);
+  await sessionPage.locator('#password').fill('fixture-password');
+  await sessionPage.locator('#auth-form [type=submit]').click();
+  await sessionPage.locator('#logout').waitFor();
+  await sessionPage.reload();
+  await sessionPage.locator('#logout').waitFor();
+  assert.equal(logins,1);
+  await sessionPage.locator('#logout').click();
+  await sessionPage.locator('#auth-form').waitFor();
+  await sessionPage.reload();
+  await sessionPage.locator('#auth-form').waitFor();
+  await sessionPage.close();
   const login = await browser.newPage();
   await login.route('**/api/auth/me', route => route.fulfill({json:{user:null}}));
   await login.route('**/auth/v1/resend?**', route => route.fulfill({json:{}}));

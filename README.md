@@ -1,6 +1,6 @@
 # Intelligent Game Server Optimization
 
-The dashboard connects a Forge or Fabric Minecraft server to a private workspace. For Fabric singleplayer, install the mod in the launcher profile that owns the world. Open the world, click the private pairing code in Minecraft chat, and paste it in **Connect server → Pair with code**. The connector writes its own configuration and preserves existing connections. The website runs on GitHub Pages. Supabase handles accounts, telemetry storage and the workspace API.
+The dashboard connects a Forge or Fabric Minecraft server to a private workspace. For Fabric singleplayer, install the mod in the launcher profile that owns the world. Open the world, click the private pairing code in Minecraft chat, and paste it in **Connect server → Pair with code**. Pair each world once. Its private configuration stays outside the save. Upgrading from a shared configuration requires pairing the world once in Settings. The website runs on GitHub Pages. Supabase handles accounts, telemetry storage and the workspace API.
 
 ## Choose a Minecraft version
 
@@ -12,11 +12,11 @@ The [Forge and Fabric setup](mod-agent/README.md) covers dependency and installa
 
 ## Crash predictions
 
-Open **Minecraft → Predictions** after an agent has reported about five uninterrupted minutes of readings. The hosted API scores the next five minutes with a six-input adaptation of the supplied LSTM. The [model notes and evaluation](ml/README.md) document the live inputs, training procedure and synthetic test results.
+Open **Minecraft → Predictions** after an agent has reported about five uninterrupted minutes of readings. The hosted API scores the next five minutes with a six-input adaptation of the supplied LSTM. The connector defaults to one-second readings. Completed forecasts are saved alongside each sample and the Predictions tab refreshes every second. Add the Resend secrets `RESEND_API_KEY` and `IGSO_ALERT_FROM` in Supabase to enable warnings to the verified owner. Crash reports contain exception types and stack locations. The private player map uses the host’s loaded chunks and installed map versions and excludes operators. The [model notes and evaluation](ml/README.md) document the live inputs, training procedure and synthetic test results.
 
 ## Accounts
 
-Use an email address and a unique password to create an account. A display name is optional. Open the confirmation email in the same browser that requested it. Password recovery uses the same browser check. The page keeps signed-in sessions in memory, so refreshing or closing it requires another login.
+Use an email address and a unique password to create an account. A display name is optional. Open the confirmation email in the same browser that requested it. Password recovery uses the same browser check. The browser remembers the account session on this device until sign-out or revocation.
 
 To enable two-step login, sign in, open **Account security** on the game selection page and add an authenticator. Scan the QR code or enter its setup key, then confirm a code from the app. Add a backup authenticator before replacing your phone. The setup key belongs in your authenticator and should stay private.
 
@@ -26,7 +26,7 @@ See the [GP2 design comparison](docs/gp2-alignment.md) for the implemented featu
 
 ## Code guide
 
-- `session.js` sends requests to Supabase Auth, handles email confirmation and refreshes the in-memory session.
+- `session.js` sends requests to Supabase Auth, handles email confirmation and restores and refreshes the saved account session.
 - `account-security.js` handles adding and removing authenticators. `pages.js` contains the forms, and `app.js` selects the next page after each sign-in step.
 - `supabase/functions/igso-api/index.ts` verifies the account before serving dashboard requests. Minecraft agents authenticate separately with their server key.
 - `supabase/migrations/` contains the account-security change for the existing IGSO database. The database checks current session and verification status alongside its original server ownership policies.

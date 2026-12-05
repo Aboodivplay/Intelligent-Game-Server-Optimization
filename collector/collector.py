@@ -55,6 +55,7 @@ def checked_sample(raw, server_id):
 class Store:
     def __init__(self, path, capacity=300):
         self.path, self.capacity = path, capacity
+        self.live_map = None  # Latest only. Location data never enters the telemetry archive.
         with closing(sqlite3.connect(path)) as db:
             db.execute("pragma journal_mode = WAL")
             db.executescript("""
@@ -62,6 +63,9 @@ class Store:
                     server_id text not null, sample_id text not null,
                     captured real not null, payload text not null, state text not null,
                     primary key (server_id, sample_id)
+                );
+                create table if not exists crash_reports (
+                    server_id text not null, report_id text not null, payload text not null, primary key (server_id,report_id)
                 );
                 create index if not exists sample_time on samples(server_id, captured);
                 create index if not exists delivery_queue on samples(server_id, state, captured);
@@ -140,6 +144,9 @@ def relay_one(store, server_id, send):
     if not row:
         return "idle"
     sample_id, payload = row
+    current = store.live_map
+    if current and current[0] == sample_id and current[1] > time.time():
+        payload = json.dumps({**json.loads(payload), "playerMap": current[2]})
     status = send(payload)
     if 200 <= status < 300:
         store.mark(server_id, sample_id, "sent")
@@ -167,7 +174,7 @@ def relay_loop(store, server_id, send, stop):
                 stop.wait(.2)
 
 
-def make_handler(store, server_id, key, relay):
+def make_handler(store, server_id, key, relay, send_report=None):
     class CollectorHandler(BaseHTTPRequestHandler):
         timeout = 5
 
@@ -201,9 +208,33 @@ def make_handler(store, server_id, key, relay):
                 return self.reply(415, {"error": "JSON required"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 16384:
+                if not 0 < length <= 65536:
                     return self.reply(413, {"error": "Invalid sample size"})
-                sample, captured = checked_sample(json.loads(self.rfile.read(length)), server_id)
+                raw = json.loads(self.rfile.read(length))
+                if isinstance(raw, dict) and raw.get("event") == "server-crash":
+                    if raw.get("serverId") != server_id or not re.fullmatch(r"[a-f0-9]{64}", raw.get("reportId", "")):
+                        raise ValueError("Invalid report")
+                    allowed = ("serverId", "event", "reportId", "timestamp", "category", "exceptions", "frames")
+                    report = {field: raw[field] for field in allowed}
+                    for resource in ("missingAttribute", "entityType"):
+                        if isinstance(raw.get(resource),str) and re.fullmatch(r"[a-z0-9_.-]{1,60}:[a-z0-9_./-]{1,80}",raw[resource]):
+                            report[resource] = raw[resource]
+                    for field, limit in (("exceptions", 6), ("frames", 8)):
+                        if not isinstance(report[field], list) or len(report[field]) > limit or not all(
+                                isinstance(v, str) and re.fullmatch(r"[\w.$]{1,240}", v) for v in report[field]):
+                            raise ValueError("Invalid report excerpt")
+                    if report["category"] not in ("server_error","server_tick","ticking_entity","ticking_block","watchdog"):
+                        raise ValueError("Invalid category")
+                    datetime.fromisoformat(report["timestamp"].replace("Z", "+00:00"))
+                    payload = json.dumps(report)
+                    if relay and (not send_report or not 200 <= send_report(payload) < 300):
+                        return self.reply(503, {"error":"Crash report delivery pending"})
+                    with closing(sqlite3.connect(store.path)) as db, db:
+                        db.execute("insert or ignore into crash_reports values(?,?,?)", (server_id,report["reportId"],payload))
+                    return self.reply(201, {"received":True})
+                sample, captured = checked_sample(raw, server_id)
+                if isinstance(raw.get("playerMap"), dict):
+                    store.live_map = (sample["sampleId"], captured + 3*sample["intervalSeconds"], raw["playerMap"])
                 created = store.accept(sample, captured, relay)
                 return self.reply(201 if created else 200, {"received": True, "duplicate": not created})
             except QueueFull:
@@ -242,7 +273,7 @@ def main():
             raise ValueError("Expected a 64-character hex agent key and positive queue capacity")
         send = cloud_sender(args.upstream, key) if args.upstream else None
         store = Store(args.db, args.capacity)
-        http = HTTPServer(("127.0.0.1", args.port), make_handler(store, server_id, key, bool(send)))
+        http = HTTPServer(("127.0.0.1", args.port), make_handler(store, server_id, key, bool(send), send))
     except (KeyError, ValueError, OSError, sqlite3.Error) as exc:
         parser.exit(2, f"Cannot start collector: {exc}\n")
     stop = threading.Event()

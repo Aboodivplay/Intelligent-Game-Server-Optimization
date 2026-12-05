@@ -1,0 +1,92 @@
+import { predictServerRisk } from './prediction.js';
+
+const key = Deno.env.get('RESEND_API_KEY'), from = Deno.env.get('IGSO_ALERT_FROM');
+export const mailReady = Boolean(key && from);
+const fiveMinutes = 300000;
+function data(result:any) { if (result.error) throw new Error('Monitoring storage unavailable'); return result.data; }
+function invalid():never { throw Object.assign(new Error('Invalid diagnostic data.'),{status:400}); }
+
+// These locations are stored separately from telemetry and training exports. Ignore unrecognized fields.
+export function privateMap(value:any) {
+  if (!value) return null;
+  if (!Array.isArray(value.players) || value.players.length>32) return null;
+  const players = value.players.filter((p:any) => p && /^[A-Za-z0-9_]{1,16}$/.test(p.name) &&
+    [p.x,p.y,p.z].every(x=>Number.isInteger(x) && Math.abs(x)<=30000000) &&
+    typeof p.dimension==='string' && /^[a-z0-9_.-]+:[a-z0-9_./-]{1,100}$/.test(p.dimension) &&
+    Array.isArray(p.heights) && p.heights.length===25 && p.heights.every((h:any)=>h===null || Number.isInteger(h)&&Math.abs(h)<=32768))
+    .map(({name,x,y,z,dimension,heights,terrain}:any)=>({name,x,y,z,dimension,heights,
+      terrain:typeof terrain==='string' && /^(?:[0-9a-f]{3}|---){400}$/.test(terrain) ? terrain : undefined}));
+  const addons:Record<string,string> = {};
+  for (const id of ['xaerominimap','xaeroworldmap','journeymap']) {
+    const version=value.addons?.[id];
+    if (typeof version==='string' && /^[a-z0-9+._-]{1,64}$/i.test(version)) addons[id]=version;
+  }
+  return {players,addons};
+}
+
+export async function recordCrash(db:any,s:any,body:any) {
+  const time=Date.parse(body.timestamp);
+  if (!/^[a-f0-9]{64}$/.test(body.reportId) || !Number.isFinite(time) || time>Date.now()+5000 || time<Date.now()-30*86400000 ||
+    !['server_error','ticking_entity','ticking_block','watchdog','server_tick'].includes(body.category)) invalid();
+  function tokens(list:any,max:number) {
+    if (!Array.isArray(list) || list.length>max || !list.every(x=>typeof x==='string' && /^[\w.$]{1,240}$/.test(x))) invalid();
+    return list;
+  }
+  const identifier=(s:any)=>typeof s==='string' && /^[a-z0-9_.-]{1,60}:[a-z0-9_./-]{1,80}$/.test(s) ? s : undefined;
+  const excerpt={category:body.category,exceptions:tokens(body.exceptions,6),frames:tokens(body.frames,8),
+    missingAttribute:identifier(body.missingAttribute),entityType:identifier(body.entityType)};
+  if (!excerpt.exceptions.length && !excerpt.frames.length) invalid();
+  data(await db.rpc('igso_record_crash',{target:s.id,report:body.reportId,happened:new Date(time).toISOString(),diagnostic:excerpt}));
+}
+
+// One small window per recently active server; the database remains authoritative on cold starts or gaps.
+const windows=new Map<string,any[]>();
+async function windowFor(db:any,id:string,row:any) {
+  let rows=windows.get(id);
+  const t=Date.parse(row.timestamp), prior=Date.parse(rows?.at(-1)?.timestamp || '');
+  if (!rows || !Number.isFinite(prior) || t<=prior || t-prior>row.intervalSeconds*1600+250) {
+    const result=data(await db.from('igso_telemetry').select('payload').eq('server_id',id)
+      .gte('recorded_at',new Date(t-fiveMinutes-5000).toISOString()).lte('recorded_at',row.timestamp)
+      .order('recorded_at',{ascending:false}).limit(310));
+    rows=result.reverse().map((r:any)=>r.payload);
+  } else rows=[...rows.filter(r=>Date.parse(r.timestamp)>=t-fiveMinutes-5000),row];
+  if (!windows.has(id) && windows.size>=32) windows.delete(windows.keys().next().value!);
+  windows.set(id,rows);
+  return rows;
+}
+
+export async function saveReading(db:any,server:any,row:any,map:any) {
+  const fresh=Date.now()-Date.parse(row.timestamp)<3000*row.intervalSeconds;
+  const risk=fresh ? predictServerRisk(await windowFor(db,server.id,row),{online:true,loader:server.loader,
+    minecraftVersion:server.minecraft_version,threshold:server.threshold}) : {state:'delayed'};
+  const job=data(await db.rpc('igso_save_risk',{target:server.id,sample:row.sampleId,risk,
+    world_map:privateMap(map),mail_ready:mailReady}));
+  if (job) await notifyOwner(db,server,job);
+}
+
+async function notifyOwner(db:any,server:any,job:any) {
+  try {
+    const {data:account,error}=await db.auth.admin.getUserById(server.owner_id);
+    if (error || !account?.user?.email_confirmed_at || !account.user.email) return;
+    const result=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(3500),
+      headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'igso-risk/'+job.id},
+      body:JSON.stringify({from,to:[account.user.email],subject:'IGSO warning: elevated Minecraft crash risk',
+        text:'The model detected elevated risk for the next five minutes at '+job.observed+' on server '+server.id+
+          '. Model score: '+Math.round(job.score*100)+'%. A crash is possible. Check the live Minecraft dashboard: https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/#minecraft'})});
+    if (result.ok) data(await db.from('igso_risk_warnings').update({sent_at:new Date().toISOString()}).eq('id',job.id).eq('lease_id',job.lease));
+  } catch { /* A later sample retries the same email while its forecast is still timely. */ }
+}
+
+export async function monitorView(db:any,s:any,withReports:boolean) {
+  const [latest,map,crashes]=await Promise.all([
+    db.from('igso_telemetry').select('recorded_at,forecast,player_count:payload->players').eq('server_id',s.id).order('recorded_at',{ascending:false}).limit(1).maybeSingle(),
+    db.from('igso_live_maps').select('observed_at,snapshot').eq('server_id',s.id).maybeSingle(),
+    withReports ? db.rpc('igso_crash_history',{target:s.id}) : Promise.resolve({data:[]}),
+  ]);
+  const row=data(latest), loc=data(map);
+  const fresh=!!s.last_seen && Date.now()-Date.parse(s.last_seen)<3000*(s.sample_interval||1);
+  const mapFresh=fresh && loc && Date.parse(loc.observed_at)===Date.parse(s.last_seen);
+  return {prediction:fresh ? (row?.forecast || {state:'collecting',available:0,required:60}) : {state:'offline'},
+    playerMap:mapFresh ? loc.snapshot : null, playerCount:fresh ? row?.player_count : null, observedAt:fresh ? row?.recorded_at : null,
+    crashes:data(crashes),emailConfigured:mailReady,emailEnabled:s.risk_email};
+}

@@ -132,3 +132,19 @@ test('recovery uses the published URL and the email callback requires the origin
   assert.equal(exchanges,1);
   assert.equal(storage.size,0);
 });
+
+test('a verified login survives a new page and logout removes its saved credentials',async t=>{
+  const values=new Map(),previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)
+  }});
+  t.after(()=>previous ? Object.defineProperty(globalThis,'localStorage',previous) : delete globalThis.localStorage);
+  const auth=await fixture(t,(url)=>({body:url.pathname.endsWith('/logout')?{}:session('saved')}));
+  await auth.authenticate('login',{email:'sam@example.invalid',password:'private-example-password'});
+  assert.ok(![...values.values()].join('').includes('private-example-password'));
+  const refreshed=await import(moduleUrl.href+'?test=persist-reloaded');
+  assert.equal(await refreshed.sessionToken(),'saved');
+  await refreshed.logout();
+  const reopened=await import(moduleUrl.href+'?test=persist-logged-out');
+  assert.equal(await reopened.sessionToken(),'');
+});

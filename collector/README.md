@@ -4,18 +4,18 @@ This receiver stores Forge and Fabric samples in SQLite on the Minecraft server 
 
 ## Start the collector
 
-1. In the Minecraft workspace, register the server and save its mod configuration as `config/igso.properties` in the Minecraft server directory.
+1. In the Minecraft workspace, register the server and save its mod configuration as `config/igso-worlds/{world}/igso.properties` in the Minecraft server directory.
 2. In that file, set `endpoint=http://127.0.0.1:8765/telemetry`. Keep the registered `server-id` and `agent-key`. The sampling interval can be 1–5 seconds.
 3. From the server directory, start the collector. Adjust the script path to where you extracted it.
 
 ```shell
-python collector/collector.py --config config/igso.properties --db igso-telemetry.sqlite3
+python collector/collector.py --config config/igso-worlds/{world}/igso.properties --db igso-telemetry.sqlite3
 ```
 
 For local storage **and** the hosted dashboard, add the HTTPS telemetry endpoint shown in Agent setup.
 
 ```shell
-python collector/collector.py --config config/igso.properties --db igso-telemetry.sqlite3 --upstream https://YOUR_PROJECT.supabase.co/functions/v1/igso-api/telemetry
+python collector/collector.py --config config/igso-worlds/{world}/igso.properties --db igso-telemetry.sqlite3 --upstream https://YOUR_PROJECT.supabase.co/functions/v1/igso-api/telemetry
 ```
 
 4. Start the Minecraft server with the matching mod in its `mods` directory. Run the collector on the same host. To use a different port, pass `--port` and update the mod endpoint to match.

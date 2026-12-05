@@ -1,6 +1,6 @@
 # Five-minute Minecraft crash forecast
 
-The private dashboard scores one server at a time. Forge or Fabric sends CPU load, Java heap usage, tick rate, milliseconds per tick, entities and players. The workspace API arranges the newest continuous readings on the five-second grid used in training. Sixty readings feed the LSTM. The Predictions tab shows the score, the operator's threshold, the model version and the timestamp of the last input. The threshold controls the on-screen status. The forecast runs when the owner requests their dashboard.
+The private dashboard scores one server at a time. Forge or Fabric sends CPU load, Java heap usage, tick rate, milliseconds per tick, entities and players. The workspace API arranges the newest continuous readings on the five-second grid used in training. Sixty readings feed the LSTM. The Predictions tab shows the score, the operator's threshold, the model version and the timestamp of the last input. The threshold controls the on-screen status. The API calculates and saves a forecast as fresh telemetry arrives. The owner can view the latest result in Predictions.
 
 ## What changed from the original model
 
@@ -27,6 +27,6 @@ The input folder must contain the original `models/lstm_model.keras`, `models/co
 | Validation | 24 | 5,775 | 99.7% | 46.8% | 92.7% |
 | Test | 12 | 2,901 | 88.2% | 49.7% | 88.8% |
 
-The test set contained 360 positive windows. The model flagged 179 correctly, missed 181 and flagged 24 negative windows. Three of the six simulated crash sessions received at least one warning during the five minutes before the crash. Overlapping windows share readings, so 2,901 windows do not represent 2,901 independent incidents. Real-server validation, persistent prediction history and notifications are still pending.
+The test set contained 360 positive windows. The model flagged 179 correctly, missed 181 and flagged 24 negative windows. Three of the six simulated crash sessions received at least one warning during the five minutes before the crash. Overlapping windows share readings, so 2,901 windows do not represent 2,901 independent incidents. Real-server validation is still pending. Email alerts require a configured sender.
 
 Original checkpoint SHA-256: `6e0b8f2e3e1a73f6be37f8b32403bfb10dd1f7f9c2f67a51794f6e31171c3855`.

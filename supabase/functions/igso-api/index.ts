@@ -1,3 +1,4 @@
+import { saveReading, recordCrash, monitorView } from './monitoring.ts';
 import { worldPairing } from './world-pairing.ts';
 import { minecraftVersions, minecraftLoaders } from './minecraft-versions.js';
 import { predictServerRisk } from './prediction.js';
@@ -9,7 +10,7 @@ const publicKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const admin = createClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const allowedOrigin = 'https://aboodivplay.github.io';
-const serverFields = 'id,name,threshold,manual_override,last_seen,minecraft_version,loader,sample_interval';
+const serverFields = 'id,name,threshold,manual_override,last_seen,minecraft_version,loader,sample_interval,risk_email';
 
 function reply(data: unknown, status = 200, origin = '') {
   return new Response(JSON.stringify(data), { status, headers: {
@@ -77,7 +78,7 @@ function checkMinecraftVersion(version: unknown) {
 function presentServer(server: any) {
   return {
     id: server.id, name: server.name, threshold: server.threshold, minecraftVersion: server.minecraft_version, loader: server.loader, intervalSeconds: server.sample_interval,
-    manualOverride: server.manual_override, lastSeen: server.last_seen,
+    riskEmail:server.risk_email, manualOverride: server.manual_override, lastSeen: server.last_seen,
     online: !!server.last_seen && Date.now() - Date.parse(server.last_seen) < (server.sample_interval ? 3000 * server.sample_interval : 30000),
   };
 }
@@ -180,6 +181,7 @@ async function modSample(sample:any, server:any, credential:string, origin:strin
   const reading = {cpu,memory,tps,entities,players,mspt,memoryUsedMb,memoryMaxMb,minecraftVersion,platform,sampleId,intervalSeconds,timestamp};
   const result = checked(await admin.rpc('igso_deliver_sample',{target:server.id,credential,sample:sampleId,observed:timestamp,seconds:intervalSeconds,reading}));
   if (result==='unauthorized') reject('Invalid agent credentials or loader.',401);
+  await saveReading(admin,server,reading,sample.playerMap);
   return reply({received:true, duplicate:result==='duplicate'},result==='duplicate'?200:201,origin);
 }
 
@@ -200,8 +202,9 @@ Deno.serve(async request => {
       if (!/^[a-f0-9]{64}$/.test(token)) reject('Invalid agent credentials.', 401);
       const sample = await body(request);
       const credential = await hash(token);
-      const server = checked(await admin.from('igso_servers').select('id,loader').eq('id', String(sample.serverId || '')).eq('agent_key_hash', credential).maybeSingle());
+      const server = checked(await admin.from('igso_servers').select('id,loader,minecraft_version,threshold,owner_id').eq('id', String(sample.serverId || '')).eq('agent_key_hash', credential).maybeSingle());
       if (!server) reject('Invalid agent credentials.', 401);
+      if (sample.event === 'server-crash') { await recordCrash(admin,server,sample); return reply({received:true},201,origin); }
       if (!minecraftLoaders.includes(server.loader) || sample.platform !== server.loader) {
         reject('Choose the matching Forge or Fabric loader in Settings.', 409);
       }
@@ -224,6 +227,12 @@ Deno.serve(async request => {
     if (path === '/pairings' || path.startsWith('/pairings/')) {
       const result = await pairing(userId);
       if (result) return result;
+    }
+    const monitor = path.match(/^\/servers\/([a-f0-9-]{36})\/monitor$/);
+    if (monitor && request.method==='GET') {
+      const s=checked(await userClient.from('igso_servers').select(serverFields).eq('id',monitor[1]).eq('owner_id',userId).maybeSingle());
+      if (!s) reject('Server not found.',404);
+      return reply(await monitorView(admin,s,new URL(request.url).searchParams.get('reports')==='1'),200,origin);
     }
     const access = await invitationRoutes(request,path,identity.data.user,origin,userClient);
     if (access) return access;
@@ -302,6 +311,10 @@ Deno.serve(async request => {
       if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 60 || !Number.isInteger(threshold) || threshold < 50 || threshold > 99 || typeof override !== 'boolean') reject('Invalid server policy.');
       // Update only supplied fields so a concurrent override cannot undo a version change.
       const changes: Record<string, unknown> = {};
+      if (input.riskEmail !== undefined) {
+        if (typeof input.riskEmail!=='boolean') reject('Invalid email preference.');
+        changes.risk_email=input.riskEmail;
+      }
       if (input.loader !== undefined) changes.loader = input.loader;
       if (input.name !== undefined) changes.name = name.trim();
       if (input.threshold !== undefined) changes.threshold = threshold;
@@ -315,7 +328,7 @@ Deno.serve(async request => {
       return reply({ saved: true }, 200, origin);
     }
     if (path === '/dashboard' && request.method === 'GET') {
-      const servers = checked(await userClient.from('igso_servers').select(serverFields).order('created_at'));
+      const servers = checked(await userClient.from('igso_servers').select(serverFields).eq('owner_id',userId).order('created_at'));
       const id = new URL(request.url).searchParams.get('server') || servers[0]?.id;
       if (id && !servers.some((server: any) => server.id === id)) reject('Server not found.', 404);
       const oldest = new Date(Date.now() - 30 * 86400000).toISOString();
@@ -335,8 +348,10 @@ Deno.serve(async request => {
       const ownedServers = servers.map(presentServer);
       const selected = ownedServers.find((server: any) => server.id === id);
       const telemetry = rows.reverse().map((row: any) => row.payload);
-      const prediction = predictServerRisk(telemetry, selected);
-      return reply({ servers: ownedServers, telemetry, prediction, audit }, 200, origin);
+      const first = servers.find((s:any)=>s.id===id);
+      const monitoring=first ? await monitorView(admin,first,true) : {};
+      const prediction = monitoring.prediction || predictServerRisk(telemetry, selected);
+      return reply({ servers: ownedServers, telemetry, ...monitoring, prediction, audit }, 200, origin);
     }
     reject('Endpoint not found.', 404);
   } catch (error) {

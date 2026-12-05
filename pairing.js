@@ -1,4 +1,4 @@
-import { api, escapeHtml as safe } from './api.js?v=auth-20261128b';
+import { api, escapeHtml as safe } from './api.js?v=accounts-live-22';
 
 // The public code goes to the owner's dashboard. The world keeps its private proof on disk.
 export function pairWorld({ server, showModal, manual, connected }) {

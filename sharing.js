@@ -1,4 +1,4 @@
-import { api, escapeHtml as safe } from './api.js?v=auth-20261128b';
+import { api, escapeHtml as safe } from './api.js?v=accounts-live-22';
 
 const sections = { overview: 'Overview', history: 'Telemetry history', players: 'Online player count' };
 

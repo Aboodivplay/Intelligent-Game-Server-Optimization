@@ -38,6 +38,8 @@ const unlinked = await fetch(pairingUrl+'/finish', {
 });
 assert.equal(unlinked.status,202);
 assert.deepEqual(await unlinked.json(),{state:'pending'});
+const ownerMonitor = new URL('servers/00000000-0000-4000-8000-000000000001/monitor',pairingUrl);
+assert.equal((await fetch(ownerMonitor)).status,401);
 
 // An expired confirmation exercises the redirect without sending an email or using a real login code.
 for (const explicit of [false, true]) {
@@ -67,7 +69,7 @@ await Promise.all(Object.entries(publishedMods).map(async ([loader,versions]) =>
     for (const extension of ['jar','zip']) {
       const file = 'mods/igso-'+loader.toLowerCase()+'-'+version+'.'+extension;
       const url = new URL(file, config.websiteUrl);
-      url.searchParams.set('v', '2.1.0');
+      url.searchParams.set('v', '2.2.0');
       const response = await fetch(url);
       assert.equal(response.status,200,file);
       const expected = await readFile(new URL('../'+file,import.meta.url));

@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: node --test tests/session.test.mjs tests/audit.test.mjs tests/prediction.test.mjs
+      - run: node --experimental-strip-types --test tests/session.test.mjs tests/audit.test.mjs tests/prediction.test.mjs tests/live-monitor.test.mjs
       - name: Use the runner's Chrome browser
         run: npm install --no-save --package-lock=false playwright-core@1.55.1
       - name: Check the published mod archives

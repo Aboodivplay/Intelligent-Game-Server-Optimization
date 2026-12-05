@@ -1,7 +1,8 @@
-import { invitePanel } from './sharing.js?v=auth-20261128b';
-import { loaderField, modGuide } from './monitoring.js?v=connector-21';
-import { escapeHtml as safe, agentEndpoint } from './api.js?v=auth-20261128b';
-import { brand } from './pages.js?v=connector-21';
+import {crashPanel,playersPanel} from './live-monitor.js?v=22';
+import { invitePanel } from './sharing.js?v=accounts-live-22';
+import { loaderField, modGuide } from './monitoring.js?v=connector-22';
+import { escapeHtml as safe, agentEndpoint } from './api.js?v=accounts-live-22';
+import { brand } from './pages.js?v=connector-22';
 import { minecraftVersions } from './supabase/functions/igso-api/minecraft-versions.js';
 
 export const dashboardTabs = ['Overview', 'Live players', 'Telemetry history', 'Predictions', 'Remediation', 'Agent setup', 'Settings'];
@@ -82,7 +83,7 @@ export function history(data, server, metric = 'cpu') {
     `${!server.online ? '<div class="notice amber">This server is not currently connected. Any samples below are historical readings.</div>' : ''}<section class="panel"><div class="panel-heading"><h2>Recorded signals</h2><div class="chart-controls">${['cpu', 'memory', 'tps', 'entities'].map(key => `<button data-metric="${key}" class="${key === metric ? 'active' : ''}">${key.toUpperCase()}</button>`).join('')}</div></div><div class="telemetry-chart">${telemetryChart(data.telemetry, metric)}</div></section><section class="panel"><div class="panel-heading"><h2>Raw telemetry</h2><div class="actions"><button class="text-link" data-export="csv">↓ CSV</button><button class="text-link" data-export="json">↓ JSON</button></div></div><div class="table-scroll"><table><thead><tr><th>TIME</th><th>CPU</th><th>HEAP</th><th>TPS</th><th>MSPT</th><th>ENTITIES</th><th>PLAYERS</th></tr></thead><tbody>${data.telemetry.slice().reverse().map(row => `<tr><td>${safe(new Date(row.timestamp).toLocaleString())}</td><td>${row.cpu}%</td><td>${row.memory}%</td><td>${row.tps}</td><td>${row.mspt ?? '—'}</td><td>${row.entities}</td><td>${row.players}</td></tr>`).join('') || '<tr><td colspan="7">No telemetry has been received.</td></tr>'}</tbody></table></div><div class="table-note">${data.telemetry.length} most recent samples shown. Exports contain these same recorded values.</div></section>`;
 }
 
-function forecastPanel(prediction, server) {
+export function forecastPanel(prediction, server) {
   if (prediction?.state === 'ready') {
     return `<section class="panel panel-pad"><span class="tag ${prediction.elevated ? 'amber' : 'green'}">${prediction.elevated ? 'ABOVE THRESHOLD' : 'BELOW THRESHOLD'}</span>
       <h2>${(prediction.score * 100).toFixed(1)}% model score</h2>
@@ -100,7 +101,7 @@ function forecastPanel(prediction, server) {
 
 export function predictions(data, server) {
   return title('Crash predictions', 'The LSTM uses five minutes of server readings to score the next five minutes.', data.servers, server?.id) +
-    forecastPanel(data.prediction, server) +
+    '<div id="live-risk">'+forecastPanel(data.prediction,server)+'</div><div id="crash-reports">'+crashPanel(data)+'</div>' +
     `<section class="panel panel-pad"><h2>How to read this score</h2><p>The model uses CPU, Java heap usage, TPS, tick time, entities and player count. It learned from simulated sessions. A score above your threshold flags this window for review. Real-server accuracy still needs evaluation.</p></section>${server ? '<section class="panel panel-pad"><h2>Build your real training dataset</h2><p>Record confirmed server incidents, then export telemetry with those labels. Include long periods of confirmed healthy operation. Client startup reports alone cannot train server forecasting.</p><div class="actions" style="margin-top:20px"><button class="button primary" id="label-incident">Label a real incident</button><button class="button" id="export-training">Export training data</button><a class="button" href="training-source.zip" download>Offline baseline code and guide</a></div><p class="field-hint">Exports include the latest 10,000 samples and incident labels. Download regularly to preserve a larger dataset. Player counts are aggregated.</p></section>' : ''}`;
 }
 
@@ -147,12 +148,11 @@ export function agentSetup(data, server) {
 
 export function settingsPage(data, server) {
   if (!server) return emptyDashboard(data.servers, server);
-  return title('Server policy', 'Simple settings, saved securely with your account.', data.servers, server?.id) + (!server ? emptyDashboard(data.servers, server) : `<form id="policy-form" class="panel panel-pad"><div class="field-grid"><div>${loaderField(server.loader)}${versionField(server.minecraftVersion)}</div><div><label for="server-name">Server name</label><input id="server-name" name="name" maxlength="60" value="${safe(server.name)}" required></div><div><label for="threshold">Model score threshold (%)</label><input id="threshold" name="threshold" type="number" min="50" max="99" value="${server.threshold}" required></div></div><p class="field-hint">Predictions flags a score at or above this threshold for review. Server actions stay manual.</p><div class="actions" style="margin-top:25px"><button class="button primary small" type="submit">Save policy</button><button class="button small" type="button" id="pair-existing">Pair this world</button><button class="button small" type="button" id="rotate-key">Replace agent key</button></div><p class="field-hint">Replacing a key immediately disables the old one. Update the mod configuration to reconnect.</p></form>${invitePanel()}<section class="panel panel-pad danger-zone"><h2>Delete server connection</h2><p>Removes saved telemetry and player access, and disables the agent key. It does not delete your Minecraft world or stop the server.</p><button class="button danger" id="delete-server" type="button">Delete server</button></section>`);
+  return title('Server policy', 'Simple settings, saved securely with your account.', data.servers, server?.id) + (!server ? emptyDashboard(data.servers, server) : `<form id="policy-form" class="panel panel-pad"><div class="field-grid"><div>${loaderField(server.loader)}${versionField(server.minecraftVersion)}</div><div><label for="server-name">Server name</label><input id="server-name" name="name" maxlength="60" value="${safe(server.name)}" required></div><div><label for="threshold">Model score threshold (%)</label><input id="threshold" name="threshold" type="number" min="50" max="99" value="${server.threshold}" required></div></div><label><input type="checkbox" name="riskEmail" ${server.riskEmail!==false ? 'checked' : ''}> Email me when crash risk crosses my threshold</label><p class="field-hint">Predictions flags a score at or above this threshold for review. Server actions stay manual.</p><div class="actions" style="margin-top:25px"><button class="button primary small" type="submit">Save policy</button><button class="button small" type="button" id="pair-existing">Pair this world</button><button class="button small" type="button" id="rotate-key">Replace agent key</button></div><p class="field-hint">Replacing a key immediately disables the old one. Update the mod configuration to reconnect.</p></form>${invitePanel()}<section class="panel panel-pad danger-zone"><h2>Delete server connection</h2><p>Removes saved telemetry and player access, and disables the agent key. It does not delete your Minecraft world or stop the server.</p><button class="button danger" id="delete-server" type="button">Delete server</button></section>`);
 }
 
 export function livePlayers(data, server) {
   if (!server) return emptyDashboard(data.servers, server);
   const sample = server.online ? data.telemetry.at(-1) : null;
-  return title('Live players', 'The monitoring mod records how many players are online.', data.servers, server.id) +
-    `<section class="panel panel-pad"><h2>Online players</h2><p>${sample ? safe(String(sample.players)) : 'Waiting for a current reading.'}</p></section>`;
+  return title('Live players','Current positions and nearby loaded chunks.',data.servers,server.id)+'<div id="live-player-map">'+playersPanel(data.playerMap,server,sample?.players)+'</div>';
 }

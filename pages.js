@@ -1,4 +1,4 @@
-import { escapeHtml as safe } from './api.js?v=auth-20261128b';
+import { escapeHtml as safe } from './api.js?v=accounts-live-22';
 
 export function brand() {
   return '<a class="brand" href="#home"><span>INTELLIGENT GAME<span>SERVER OPTIMIZATION</span></span></a>';
@@ -28,7 +28,7 @@ function minecraftScene() {
 
 function developmentSection() {
   const milestones = [
-    ['Five-minute predictions and alerts', 'Train and evaluate the LSTM on labeled sessions with real incidents. Validate the live five-minute score, explain contributing signals and retain a prediction history. Add offline retraining, reviewed model promotion, alert preferences and duplicate suppression at the configured threshold.'],
+    ['Five-minute predictions and alerts', 'Evaluate the saved forecasts against real incidents and test delivery with a verified email sender. Offline retraining, a history view and a review process for new model versions are still in development.'],
     ['Approval and reversible recovery', 'Let administrators approve or reject a recommended simulation-distance change. Enforce bounds, cooldowns and manual override. Restore the previous setting and record the decision, outcome and before-and-after readings.'],
     ['Data retention, privacy and exports', 'Verify scheduled expiry after 30 days for telemetry, predictions and alerts and 90 days for audits. Complete activity and prediction exports, validate player-data consent and permissions, and label prerecorded demonstrations separately from live readings.'],
     ['Evaluation on a real server', 'Measure five-minute event precision and recall against the 80% targets, CPU overhead against the five-percentage-point limit and update latency against the 95%-within-two-seconds target. Record an eight-hour run, a 60-second outage, recovery within 30 seconds and the interaction count for reaching an alert or action.'],

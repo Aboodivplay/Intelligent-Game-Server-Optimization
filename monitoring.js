@@ -1,4 +1,4 @@
-import { agentEndpoint, escapeHtml as safe } from './api.js?v=auth-20261128b';
+import { agentEndpoint, escapeHtml as safe } from './api.js?v=accounts-live-22';
 
 import { publishedMods } from './mods/catalog.js';
 import { minecraftLoaders } from './supabase/functions/igso-api/minecraft-versions.js';
@@ -11,7 +11,7 @@ export function loaderField(selected = '') {
 
 // Both monitoring mods read the same properties file from the server's config folder.
 export function agentConfig(server, key) {
-  return {name:'igso.properties', folder:'config/', text:`endpoint=${agentEndpoint()}\nserver-id=${server.id}\nagent-key=${key}\ninterval-seconds=2\n`};
+  return {name:'igso.properties', folder:'config/igso-worlds/{world}/', text:`endpoint=${agentEndpoint()}\nserver-id=${server.id}\nagent-key=${key}\ninterval-seconds=1\n`};
 }
 
 // The catalog contains only files present in the published download directory.
@@ -23,8 +23,8 @@ export function modDownloads(loader, version) {
     return `<p class="notice amber">${noForge ? 'Forge did not publish a loader for this Minecraft release.' : 'A monitoring build for this combination is not available.'}${alternative}</p>`;
   }
   const file = `igso-${loader.toLowerCase()}-${version}`;
-  return `<div class="actions"><a class="button primary" href="mods/${file}.jar?v=2.1.0" download>Download JAR</a>
-    <a class="button" href="mods/${file}.zip?v=2.1.0" download>Download ZIP</a></div>
+  return `<div class="actions"><a class="button primary" href="mods/${file}.jar?v=2.2.0" download>Download JAR</a>
+    <a class="button" href="mods/${file}.zip?v=2.2.0" download>Download ZIP</a></div>
     <p class="field-hint">If your browser blocks the JAR, download the ZIP and extract <code>${file}.jar</code>.
     <a class="text-link" href="https://github.com/Aboodivplay/Intelligent-Game-Server-Optimization/raw/refs/heads/main/mods/${file}.zip">GitHub ZIP mirror</a></p>`;
 }
@@ -36,17 +36,17 @@ export function modGuide(server) {
   const downloads = modDownloads(loader, version);
   if (!publishedMods[loader]?.includes(version)) return `<section class="panel panel-pad"><h2>${safe(loader)} ${safe(version)} monitoring</h2>${downloads}<a class="button" href="downloads.html">Browse all versions</a></section>`;
   return `<section class="panel panel-pad"><h2>${safe(loader)} ${safe(version)} monitoring</h2>
-    <p>IGSO Minecraft Connector 2.1.0 sends performance readings from the host to this dashboard.</p>${downloads}<p><a class="text-link" href="downloads.html?loader=${safe(loader)}&amp;version=${safe(version)}">Browse all versions</a></p>
+    <p>IGSO Minecraft Connector 2.2.0 sends performance readings from the host to this dashboard.</p>${downloads}<p><a class="text-link" href="downloads.html?loader=${safe(loader)}&amp;version=${safe(version)}">Browse all versions</a></p>
     <ol><li>Close Minecraft and open the launcher profile that hosts your world. For a dedicated server, stop it and open the server folder. Put <code>${safe(jar)}</code> in <code>mods/</code>.
     ${loader==='Fabric' ? '<a class="text-link" href="https://modrinth.com/mod/fabric-api/versions?g='+safe(version)+'">Install the matching Fabric API</a> alongside it.' : ''}</li>
-    <li>Start Minecraft and enter your world as its host, or join the dedicated server as an operator. Click the private code in chat to copy it. Previously linked installations reconnect automatically.</li>
-    <li>Choose <b>Connect server → Pair with code</b> or, for an existing dashboard server, <b>Settings → Pair this world</b>. Enter the code and keep the world unpaused. The connector saves <code>config/igso.properties</code> and Overview shows the first readings.</li></ol>
+    <li>Start Minecraft and enter your world as its host, or join the dedicated server as an operator. Click the private code in chat to copy it. Upgrading from 2.1 or earlier? Pair this save once in Settings. Future launches reconnect automatically.</li>
+    <li>Choose <b>Connect server → Pair with code</b> or, for an existing dashboard server, <b>Settings → Pair this world</b>. Enter the code and keep the world unpaused. The connector saves <code>config/igso-worlds/{world}/igso.properties</code> and Overview shows the first readings.</li></ol>
     <details><summary>Agent configuration format</summary><pre class="code">endpoint=${safe(agentEndpoint())}
 server-id=${safe(server.id)}
 agent-key=YOUR_PRIVATE_AGENT_KEY
-interval-seconds=2</pre><p>Sampling accepts 1 to 5 seconds.</p></details>
+interval-seconds=1</pre><p>Sampling accepts 1 to 5 seconds.</p></details>
     <h3>Local SQLite recording</h3><p>To keep a local copy, extract the collector in the server directory. Set the agent endpoint in the properties file to <code>http://127.0.0.1:8765/telemetry</code>.
     Run this command before starting Minecraft to forward stored samples to this dashboard.</p>
-    <pre class="code">python collector/collector.py --config config/igso.properties --upstream ${safe(agentEndpoint())}</pre>
+    <pre class="code">python collector/collector.py --config config/igso-worlds/{world}/igso.properties --upstream ${safe(agentEndpoint())}</pre>
     <div class="actions"><a class="button small" href="collector.zip" download>Download SQLite collector</a></div></section>`;
 }

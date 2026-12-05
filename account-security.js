@@ -1,6 +1,6 @@
-import { currentUser, enrollAuthenticator, removeAuthenticator, verifyAuthenticator } from './session.js?v=auth-20261128b';
-import { escapeHtml as safe } from './api.js?v=auth-20261128b';
-import { codeFields } from './pages.js?v=auth-20261128b';
+import { currentUser, enrollAuthenticator, removeAuthenticator, verifyAuthenticator } from './session.js?v=accounts-live-22';
+import { escapeHtml as safe } from './api.js?v=accounts-live-22';
+import { codeFields } from './pages.js?v=accounts-live-22';
 
 // Keep setup secrets inside the dialog. Only a successful code check enables a factor.
 export function showAccountSecurity(user, { showModal, onUpdate, toast }) {

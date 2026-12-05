@@ -1,7 +1,9 @@
 import { config } from './config.js?v=accounts-20261120';
 
-// Sessions stay in memory. Closing or refreshing the page requires signing in
-// again; passwords and refresh tokens are never written to browser storage.
+// Restore the verified account session on this browser. Passwords are never saved.
+const SESSION_KEY = 'igso-account-session-v1';
+let remembered = false;
+let accountId = '';
 let accessToken = '';
 let refreshToken = '';
 let expiresAt = 0;
@@ -24,9 +26,37 @@ async function emailProof(type) {
   return { code_challenge: challenge, code_challenge_method: 's256' };
 }
 
+function savedSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { return null; }
+}
+
+function restore(saved) {
+  if (!saved || typeof saved.access !== 'string' || typeof saved.refresh !== 'string' || !Number.isFinite(saved.expires)) return false;
+  accountId = saved.owner || '';
+  accessToken = saved.access; refreshToken = saved.refresh; expiresAt = saved.expires; remembered = true;
+  return true;
+}
+restore(savedSession());
+if (typeof window !== 'undefined') window.addEventListener('storage', event => {
+  if (event.key !== SESSION_KEY && event.key !== null) return;
+  sessionVersion++;
+  refreshRequest = null;
+  const priorAccount=accountId;
+  if (!restore(savedSession())) {
+    accessToken = ''; refreshToken = ''; expiresAt = 0; remembered = false;
+    accountId='';
+    window.dispatchEvent(new Event('igso-signed-out'));
+  } else if (priorAccount!==accountId) { window.location.reload(); }
+});
+
 export const authConfigured = () => /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.supabaseUrl) && !!config.publishableKey;
 
+export function hasSavedSession() { return remembered; }
+
 export function clearSession() {
+  accountId = '';
+  remembered = false;
+  try { localStorage.removeItem(SESSION_KEY); } catch { /* This browser may block storage. */ }
   sessionVersion++;
   refreshRequest = null;
   accessToken = '';
@@ -34,11 +64,14 @@ export function clearSession() {
   expiresAt = 0;
 }
 
-function acceptSession(result) {
+function acceptSession(result, persist = remembered) {
   if (!result.access_token || !result.user?.id) throw new Error('The account service returned an incomplete session. Please sign in again.');
+  accountId = result.user.id;
   accessToken = result.access_token;
   refreshToken = result.refresh_token || '';
   expiresAt = Date.now() + Number(result.expires_in || 3600) * 1000;
+  remembered = persist;
+  if (persist) try { localStorage.setItem(SESSION_KEY,JSON.stringify({owner:accountId,access:accessToken,refresh:refreshToken,expires:expiresAt})); } catch { remembered=false; }
 }
 
 export async function authRequest(path, options = {}, token = '') {
@@ -113,7 +146,7 @@ export async function authenticate(mode, fields) {
     return { confirmationRequired: true };
   }
   clearSession();
-  acceptSession(result);
+  acceptSession(result,publicUser(result.user).authenticators.length===0);
   return { user: publicUser(result.user) };
 }
 
@@ -124,8 +157,18 @@ export async function sessionToken() {
   if (!refreshRequest) {
     // A refresh from an earlier login must never restore a signed-out account.
     const version = sessionVersion;
-    refreshRequest = authRequest('/token?grant_type=refresh_token', { body: { refresh_token: refreshToken } })
-      .then(result => { if (version === sessionVersion) acceptSession(result); })
+    const previous = refreshToken;
+    const refresh = async () => {
+      if (remembered) {
+        const saved=savedSession();
+        if (saved && saved.refresh !== previous && restore(saved) && Date.now()<expiresAt-60000) return null;
+        if (!saved) { clearSession(); return null; }
+      }
+      return authRequest('/token?grant_type=refresh_token', { body: { refresh_token: refreshToken } });
+    };
+    const work = remembered && globalThis.navigator?.locks ? navigator.locks.request(SESSION_KEY,refresh) : refresh();
+    refreshRequest = work
+      .then(result => { if (result && version === sessionVersion) acceptSession(result); })
       .catch(error => {
         if (version !== sessionVersion) return;
         if ([400, 401, 403].includes(error.status)) clearSession();
@@ -140,8 +183,8 @@ export async function sessionToken() {
 export async function currentUser() {
   const token = await sessionToken();
   if (!token) return null;
-  const user = await authRequest('/user', { method: 'GET' }, token);
-  return publicUser(user);
+  try { return publicUser(await authRequest('/user', { method: 'GET' }, token)); }
+  catch (error) { if (error.status===401 || error.status===403) clearSession(); throw error; }
 }
 
 export async function logout() {
@@ -167,7 +210,7 @@ async function exchangeEmailCode(code) {
   }
   try {
     const result = await authRequest('/token?grant_type=pkce', { body: { auth_code: code, code_verifier: proof.verifier } });
-    acceptSession(result);
+    acceptSession(result,proof.type==='signup' && publicUser(result.user).authenticators.length===0);
     // The code has been consumed. Fetch the current authenticator list before choosing the next screen.
     try { localStorage.removeItem(EMAIL_PROOF_KEY); } catch { /* The code is already single-use. */ }
     const user = await currentUser();
@@ -227,6 +270,6 @@ export async function verifyAuthenticator(id, code) {
   const result = await factorRequest(path + '/verify', { challenge_id: challenge.id, code });
   if (version !== sessionVersion) throw new Error('Please sign in again.');
   clearSession();
-  acceptSession(result);
+  acceptSession(result,true);
   return publicUser(result.user);
 }

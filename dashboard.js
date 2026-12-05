@@ -1,7 +1,7 @@
-import {crashPanel,playersPanel} from './live-monitor.js?v=22';
+import {crashPanel,playersPanel} from './live-monitor.js?v=connector-23';
 import { invitePanel } from './sharing.js?v=accounts-live-22';
-import { loaderField, modGuide } from './monitoring.js?v=connector-22';
-import { escapeHtml as safe, agentEndpoint } from './api.js?v=accounts-live-22';
+import { loaderField, modGuide } from './monitoring.js?v=connector-23';
+import { escapeHtml as safe } from './api.js?v=accounts-live-22';
 import { brand } from './pages.js?v=connector-22';
 import { minecraftVersions } from './supabase/functions/igso-api/minecraft-versions.js';
 
@@ -148,11 +148,15 @@ export function agentSetup(data, server) {
 
 export function settingsPage(data, server) {
   if (!server) return emptyDashboard(data.servers, server);
-  return title('Server policy', 'Simple settings, saved securely with your account.', data.servers, server?.id) + (!server ? emptyDashboard(data.servers, server) : `<form id="policy-form" class="panel panel-pad"><div class="field-grid"><div>${loaderField(server.loader)}${versionField(server.minecraftVersion)}</div><div><label for="server-name">Server name</label><input id="server-name" name="name" maxlength="60" value="${safe(server.name)}" required></div><div><label for="threshold">Model score threshold (%)</label><input id="threshold" name="threshold" type="number" min="50" max="99" value="${server.threshold}" required></div></div><label><input type="checkbox" name="riskEmail" ${server.riskEmail!==false ? 'checked' : ''}> Email me when crash risk crosses my threshold</label><p class="field-hint">Predictions flags a score at or above this threshold for review. Server actions stay manual.</p><div class="actions" style="margin-top:25px"><button class="button primary small" type="submit">Save policy</button><button class="button small" type="button" id="pair-existing">Pair this world</button><button class="button small" type="button" id="rotate-key">Replace agent key</button></div><p class="field-hint">Replacing a key immediately disables the old one. Update the mod configuration to reconnect.</p></form>${invitePanel()}<section class="panel panel-pad danger-zone"><h2>Delete server connection</h2><p>Removes saved telemetry and player access, and disables the agent key. It does not delete your Minecraft world or stop the server.</p><button class="button danger" id="delete-server" type="button">Delete server</button></section>`);
+  // The guard above guarantees an existing server, so render the policy form directly.
+  return title('Server policy', 'Simple settings, saved securely with your account.', data.servers, server.id) + `<form id="policy-form" class="panel panel-pad"><div class="field-grid"><div>${loaderField(server.loader)}${versionField(server.minecraftVersion)}</div><div><label for="server-name">Server name</label><input id="server-name" name="name" maxlength="60" value="${safe(server.name)}" required></div><div><label for="threshold">Model score threshold (%)</label><input id="threshold" name="threshold" type="number" min="50" max="99" value="${server.threshold}" required></div></div><label><input type="checkbox" name="riskEmail" ${server.riskEmail!==false ? 'checked' : ''}> Email me when crash risk crosses my threshold</label><p class="field-hint">Predictions flags a score at or above this threshold for review. Server actions stay manual.</p><div class="actions" style="margin-top:25px"><button class="button primary small" type="submit">Save policy</button><button class="button small" type="button" id="pair-existing">Pair this world</button><button class="button small" type="button" id="rotate-key">Replace agent key</button></div><p class="field-hint">Replacing a key immediately disables the old one. Update the mod configuration to reconnect.</p></form>${invitePanel()}<section class="panel panel-pad danger-zone"><h2>Delete server connection</h2><p>Removes saved telemetry and player access, and disables the agent key. It does not delete your Minecraft world or stop the server.</p><button class="button danger" id="delete-server" type="button">Delete server</button></section>`;
 }
 
 export function livePlayers(data, server) {
   if (!server) return emptyDashboard(data.servers, server);
   const sample = server.online ? data.telemetry.at(-1) : null;
-  return title('Live players','Current positions and nearby loaded chunks.',data.servers,server.id)+'<div id="live-player-map">'+playersPanel(data.playerMap,server,sample?.players)+'</div>';
+  // Avoid showing old private positions when switching back from another tab.
+  const current = server.online && Date.now() - Date.parse(data.observedAt) < 3000 * (server.intervalSeconds || 1);
+  // The next live poll fills the map if the original dashboard snapshot is stale.
+  return title('Live players','Current positions and nearby loaded chunks.',data.servers,server.id)+'<div id="live-player-map">'+playersPanel(current ? data.playerMap : null,server,sample?.players)+'</div>';
 }

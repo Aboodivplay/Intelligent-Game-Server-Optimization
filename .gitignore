@@ -1,0 +1,22 @@
+# Keep world credentials and their private backups on the host.
+igso.properties*
+# Per-world pairing files contain private proofs.
+igso-worlds/
+# Local crash tracking identifies runs on the host.
+igso-crash-reports/
+# Raw reports may include personal details.
+crash-reports/
+# Local database files and their journal files belong on the host.
+*.sqlite*
+# Keep local database backups private.
+*.db
+# Keep service secrets outside the repository.
+.env*
+# Python generates these caches on demand.
+__pycache__/
+# Browser checks install their own dependencies.
+node_modules/
+# Gradle caches are specific to each build machine.
+.gradle/
+# The release workflow copies only verified downloads into mods.
+dist/

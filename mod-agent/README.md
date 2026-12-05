@@ -1,6 +1,6 @@
 # IGSO Minecraft Connector
 
-Install the matching loader and Minecraft version on the computer hosting the world. For a Fabric singleplayer world, put the JAR in the launcher's profile `mods/` folder . In Minecraft, click the private code in chat to copy it. Sign in to the IGSO dashboard, choose **Connect server → Pair with code**, enter a server name and paste the code. Keep the world open until it connects. On a dedicated server, join as a listed operator. For a dedicated server use its `mods/` and `config/` folders. Players joining someone else's server need the host to install the mod there.
+Install the matching loader and Minecraft version on the computer hosting the world. For a Fabric singleplayer world, put the JAR in the launcher's profile `mods/` folder. On LAN, click the code in the host’s Minecraft chat. On a dedicated server, open config/igso-worlds/{world}/igso.properties on the host computer and copy only the value of pairing-code. Keep the rest of the file private. Sign in to the IGSO dashboard, choose **Connect server → Pair with code**, enter a server name and paste the code. Keep the world open until it connects. For a dedicated server use its `mods/` and `config/` folders. Players joining someone else's server need the host to install the mod there.
 
 [Download a monitoring mod](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/downloads.html). Choose a JAR, or download the ZIP and extract the single JAR inside it. Both contain the same compiled mod.
 
@@ -21,7 +21,9 @@ agent-key=YOUR_64_CHARACTER_AGENT_KEY
 interval-seconds=1
 ```
 
-The interval accepts 1 to 5 seconds. Server tick callbacks capture observed TPS, the game's average milliseconds per tick, loaded entity and player counts, system CPU load and JVM heap usage. When a dedicated server pauses its simulation, sample collection pauses too. The live map reports non-operator player names, coordinates, dimensions and a five-by-five grid of loaded chunk heights separately from historic telemetry.
+The interval accepts 1 to 5 seconds. Server tick callbacks capture observed TPS, the game's average milliseconds per tick, loaded entity and player counts, system CPU load and JVM heap usage. When a dedicated server pauses its simulation, sample collection pauses too. The private map includes up to 32 player cards, their dimensions and an 80 × 80 block area taken from loaded chunks. Only the paired dashboard owner receives the map. The integrated host is excluded. Operators are identified on each sample and shown only after host pairing. Manual and legacy keys continue to exclude operators. Invitations grant access to aggregate player counts only. Protect the server files and the owner's browser session. Anyone with access to the host files can act as the host.
+
+To enable OP locations on a previously paired world, stop the game or server and rename only that world’s igso.properties to igso.properties.bak. Start it with connector 2.3.0, then enter the new code in Settings → Pair this world on your existing dashboard connection. Future launches reconnect automatically. If an operator originally paired the server to their own account, create a connection under your own account using Connect server instead. Check that the new connection is online before removing your private backup. Give players notice that their positions are visible to the host.
 
 Server crash reports are reduced to exception types and stack locations. A hard stop may delay delivery until the next launch. On its first accepted sample it logs “IGSO connection established.” It registers no items, entities, game commands or gameplay changes.
 

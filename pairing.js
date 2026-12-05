@@ -1,14 +1,17 @@
 import { api, escapeHtml as safe } from './api.js?v=accounts-live-22';
 
-// The public code goes to the owner's dashboard. The world keeps its private proof on disk.
+// Share the installation instructions with the setup and downloads pages.
+import { hostInstructions } from './monitoring.js?v=connector-23';
+
+// The short-lived code goes to the owner's dashboard. The world keeps its private proof on disk.
 export function pairWorld({ server, showModal, manual, connected }) {
   showModal(`<h2>Pair with code</h2>
-    <p>Open the world with the IGSO connector installed. Click the private code in Minecraft chat to copy it. On a dedicated server, join as an operator.</p>
+    <p>Open the world with the IGSO connector installed. ${hostInstructions}</p>
     <form id="world-pair-form">
       ${server ? `<p>Pair with <strong>${safe(server.name)}</strong>. Its previous key will stop working when this world confirms.</p>` :
         '<label for="pair-name">World name on dashboard</label><input id="pair-name" name="name" required minlength="2" maxlength="60">'}
       <label for="pair-code">Minecraft pairing code</label>
-      <input id="pair-code" name="code" required maxlength="40" autocomplete="off" spellcheck="false" placeholder="Paste the code from Minecraft">
+      <input id="pair-code" name="code" required maxlength="40" autocomplete="off" spellcheck="false" placeholder="Paste the host’s code">
       <p id="pair-status" role="status"></p>
       <div class="actions"><button class="button primary" type="submit">Pair world</button>
       ${manual ? '<button class="button" id="manual-server" type="button">Manual setup</button>' : ''}
@@ -30,7 +33,8 @@ export function pairWorld({ server, showModal, manual, connected }) {
         code: fields.get('code'), ...(server ? {serverId:server.id} : {name:fields.get('name')}),
       })});
       if (!visible()) return;
-      status.textContent = 'Waiting for your world. Keep it open and unpaused with the host or an operator online.';
+      // The game must tick to finish its pending pairing request.
+      status.textContent = 'Waiting for your world. Keep it open and unpaused.';
       const deadline = Date.parse(result.expiresAt);
       while (visible() && Date.now() < deadline) {
         await new Promise(resolve => setTimeout(resolve,2500));
@@ -44,7 +48,8 @@ export function pairWorld({ server, showModal, manual, connected }) {
         }
         if (state.state === 'expired') break;
       }
-      if (visible()) status.textContent = 'Code expired. Copy the new code shown in Minecraft.';
+      // Both chat and the dedicated config receive replacement codes after expiry.
+      if (visible()) status.textContent = 'Code expired. Copy the latest code from the host.';
     } catch (error) {
       if (visible()) status.textContent = error.message;
     } finally { button.disabled = false; }

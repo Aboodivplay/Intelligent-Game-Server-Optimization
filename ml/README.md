@@ -30,3 +30,5 @@ The input folder must contain the original `models/lstm_model.keras`, `models/co
 The test set contained 360 positive windows. The model flagged 179 correctly, missed 181 and flagged 24 negative windows. Three of the six simulated crash sessions received at least one warning during the five minutes before the crash. Overlapping windows share readings, so 2,901 windows do not represent 2,901 independent incidents. Real-server validation is still pending. Email alerts require a configured sender.
 
 Original checkpoint SHA-256: `6e0b8f2e3e1a73f6be37f8b32403bfb10dd1f7f9c2f67a51794f6e31171c3855`.
+
+The [offline logistic baseline](baseline/README.md) uses reviewed exports from an individual server. Its source matches the downloadable training ZIP. Its report stays local.

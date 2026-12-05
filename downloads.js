@@ -1,5 +1,6 @@
 import { minecraftLoaders, minecraftVersions } from './supabase/functions/igso-api/minecraft-versions.js';
-import { modDownloads } from './monitoring.js?v=connector-22';
+// Keep the public download instructions consistent with the signed-in setup screen.
+import { hostInstructions, upgradeInstructions, modDownloads } from './monitoring.js?v=connector-23';
 import { publishedMods } from './mods/catalog.js';
 
 const loader = document.querySelector('#loader');
@@ -20,7 +21,7 @@ function showDownload() {
   history.replaceState(null, '', url);
   const install = publishedMods[name].includes(game) ? `<p>Close Minecraft or stop the dedicated server. Put the JAR in the host profile’s or dedicated server’s <code>mods/</code> folder.
     ${name === 'Fabric' ? `Install <a class="text-link" href="https://modrinth.com/mod/fabric-api/versions?g=${game}">Fabric API for ${game}</a> alongside it.` : ''}
-    Start the world and join as its host or a dedicated server operator. Click the private code in chat, then choose <b>Connect server → Pair with code</b> in <a class="text-link" href="./#minecraft">your dashboard</a>. Keep the world unpaused until it connects. The connector saves its settings automatically. Upgrading from 2.1 or earlier? Pair this save once in Settings. Future launches reconnect automatically.</p>` : '';
+    Start the world. ${hostInstructions} Choose <b>Connect server → Pair with code</b> in <a class="text-link" href="./#minecraft">your dashboard</a>. Keep the world unpaused until it connects. The connector saves its settings automatically. </p><p>${upgradeInstructions}</p>` : '';
   document.querySelector('#download-result').innerHTML = `<h2>${name} ${game}</h2>${modDownloads(name, game)}${install}`;
 }
 

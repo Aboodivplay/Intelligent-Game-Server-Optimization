@@ -1,6 +1,6 @@
 # Intelligent Game Server Optimization
 
-The dashboard connects a Forge or Fabric Minecraft server to a private workspace. For Fabric singleplayer, install the mod in the launcher profile that owns the world. Open the world, click the private pairing code in Minecraft chat, and paste it in **Connect server → Pair with code**. Pair each world once. Its private configuration stays outside the save. Upgrading from a shared configuration requires pairing the world once in Settings. The website runs on GitHub Pages. Supabase handles accounts, telemetry storage and the workspace API.
+The dashboard connects a Forge or Fabric Minecraft server to a private workspace. For Fabric singleplayer, install the mod in the launcher profile that owns the world. Start the world. On LAN, click the code in the host’s Minecraft chat. On a dedicated server, open config/igso-worlds/{world}/igso.properties on the host computer and copy only the value of pairing-code. Keep the rest of the file private. Paste the code in **Connect server → Pair with code**. Pair each world once. Its private configuration stays outside the save. To enable OP locations on a previously paired world, stop the game or server and rename only that world’s igso.properties to igso.properties.bak. Start it with connector 2.3.0, then enter the new code in Settings → Pair this world on your existing dashboard connection. Future launches reconnect automatically. The website runs on GitHub Pages. Supabase handles accounts, telemetry storage and the workspace API.
 
 ## Choose a Minecraft version
 
@@ -12,7 +12,7 @@ The [Forge and Fabric setup](mod-agent/README.md) covers dependency and installa
 
 ## Crash predictions
 
-Open **Minecraft → Predictions** after an agent has reported about five uninterrupted minutes of readings. The hosted API scores the next five minutes with a six-input adaptation of the supplied LSTM. The connector defaults to one-second readings. Completed forecasts are saved alongside each sample and the Predictions tab refreshes every second. Add the Resend secrets `RESEND_API_KEY` and `IGSO_ALERT_FROM` in Supabase to enable warnings to the verified owner. Crash reports contain exception types and stack locations. The private player map uses the host’s loaded chunks and installed map versions and excludes operators. The [model notes and evaluation](ml/README.md) document the live inputs, training procedure and synthetic test results.
+Open **Minecraft → Predictions** after an agent has reported about five uninterrupted minutes of readings. The hosted API scores the next five minutes with a six-input adaptation of the supplied LSTM. The connector defaults to one-second readings. Completed forecasts are saved alongside each sample and the Predictions tab refreshes every second. Add the Resend secrets `RESEND_API_KEY` and `IGSO_ALERT_FROM` in Supabase to enable warnings to the verified owner. Crash reports contain exception types and stack locations. The private player map uses the host’s loaded chunks and installed map versions and shows operators only to the paired dashboard owner. The LAN host stays hidden. Invited accounts cannot read the private map. The [model notes and evaluation](ml/README.md) document the live inputs, training procedure and synthetic test results.
 
 ## Accounts
 
@@ -26,11 +26,13 @@ See the [GP2 design comparison](docs/gp2-alignment.md) for the implemented featu
 
 ## Code guide
 
+Start with the [code walkthrough](docs/code-guide.md) for the path from a game tick to a forecast and the access checks for operator locations.
+
 - `session.js` sends requests to Supabase Auth, handles email confirmation and restores and refreshes the saved account session.
 - `account-security.js` handles adding and removing authenticators. `pages.js` contains the forms, and `app.js` selects the next page after each sign-in step.
 - `supabase/functions/igso-api/index.ts` verifies the account before serving dashboard requests. Minecraft agents authenticate separately with their server key.
-- `supabase/migrations/` contains the account-security change for the existing IGSO database. The database checks current session and verification status alongside its original server ownership policies.
-- Run `node --test tests/session.test.mjs tests/audit.test.mjs` with Node.js 22 or later to check account handling locally.
+- `supabase/migrations/` contains incremental changes for the existing IGSO database. The database checks current session and verification status alongside its original server ownership policies.
+- Run `node --experimental-strip-types --test tests/*.test.mjs` with Node.js 22.6 or later for the account, audit, prediction and monitoring checks.
 
 ## Deployment notes
 

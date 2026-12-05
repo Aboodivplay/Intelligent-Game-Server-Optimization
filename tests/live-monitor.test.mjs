@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 // Use a fake transport to exercise mailing without sending an actual email.
 globalThis.Deno={env:{get:k=>({RESEND_API_KEY:'fixture',IGSO_ALERT_FROM:'fixture@example.invalid'})[k]}};
-const {privateMap,recordCrash,saveReading}=await import('../supabase/functions/igso-api/monitoring.ts');
+// Exercise both ingestion and the privileged reader used by the two owner endpoints.
+const {privateMap,recordCrash,saveReading,monitorView}=await import('../supabase/functions/igso-api/monitoring.ts');
 const id='00000000-0000-4000-8000-000000000001';
 const server={id,owner_id:'owner',threshold:80,minecraft_version:'26.3',loader:'Fabric'};
 
@@ -50,4 +51,48 @@ test('a fresh sample is scored with the dashboard closed and a claimed warning g
   assert.ok(Number.isFinite(saved.risk.score));
   await saveReading(db,server,row,null);
   assert.equal(delivery,1);
+});
+
+// Run the operator marker through the same sanitizer used on incoming telemetry.
+test('only a host-paired snapshot accepts operator coordinates',()=>{
+  // Use a recognizable location to detect a dropped or incorrectly accepted row.
+  const op={name:'Operator',operator:true,x:-17,y:74,z:9,dimension:'minecraft:overworld',heights:Array(25).fill(null)};
+  // A legacy link has no host confirmation.
+  assert.deepEqual(privateMap({players:[op]}).players,[]);
+  // Require a boolean flag even when the input looks truthy.
+  assert.deepEqual(privateMap({hostPaired:'true',players:[op]}).players,[]);
+  // A malformed or missing role on a current link must not become a regular player.
+  assert.deepEqual(privateMap({hostPaired:true,players:[{...op,operator:'true'},{...op,operator:undefined}]}).players,[]);
+  // The owner's approved map retains all three coordinates and the operator badge.
+  const [row]=privateMap({hostPaired:true,players:[op]}).players;
+  // Compare explicitly so a missing coordinate cannot silently pass.
+  assert.deepEqual([row.operator,row.x,row.y,row.z],[true,-17,74,9]);
+});
+
+// Verify the owner boundary before any privileged queries are possible.
+test('only the owner reads a current OP location, and a stale map disappears',async()=>{
+  // A single observation time ties the snapshot to its heartbeat.
+  const now=new Date().toISOString();
+  // This marker must be visible only for the fresh owner request.
+  const snapshot={hostPaired:true,players:[{name:'Operator',operator:true,x:9,y:54,z:-7}]};
+  // Provide just the two tables queried by the live reader.
+  const db={from(table){
+    // Simulate the latest map and its matching player count.
+    const data=table==='igso_live_maps'?{observed_at:now,snapshot}:{recorded_at:now,player_count:1};
+    // Keep this stub compatible with the chained Supabase query.
+    const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data})};
+    // Return the query builder from the table lookup.
+    return q;
+  }};
+  // Start with an online server owned by the account in the fixture.
+  const online={...server,last_seen:now,sample_interval:1};
+  // Pass no database client so any premature read would fail with the wrong error.
+  for (const viewer of ['',undefined,'observer','operator','other-owner']) {
+    // Neither reports mode nor a different viewer grants access.
+    for (const reports of [true,false]) await assert.rejects(monitorView(null,online,viewer,reports),{status:404});
+  }
+  // Check that the expected owner receives the actual snapshot.
+  assert.deepEqual((await monitorView(db,online,'owner',false)).playerMap,snapshot);
+  // A stopped server must not expose its last known coordinates.
+  assert.equal((await monitorView(db,{...online,last_seen:null},'owner',false)).playerMap,null);
 });

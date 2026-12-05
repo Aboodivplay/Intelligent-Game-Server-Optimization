@@ -32,7 +32,7 @@ The default relay queue holds 300 samples, or about ten minutes at the two-secon
 
 ## Run the delivery checks
 
-From this directory:
+The collector download contains the receiver and this guide. In a source checkout, run the following commands from the `collector` directory.
 
 ```shell
 python -m unittest -v

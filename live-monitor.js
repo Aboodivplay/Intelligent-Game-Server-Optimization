@@ -27,15 +27,26 @@ export function playersPanel(map,server,count) {
     const url='https://modrinth.com/mod/'+slug+'/versions?g='+encodeURIComponent(server.minecraftVersion)+'&l='+encodeURIComponent(server.loader.toLowerCase());
     return '<a class="text-link" target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">'+safe(label)+' '+safe(version)+'</a>';
   });
+  // Legacy links omit OPs until the host pairs once with the current connector.
+  const privacy = !map ? 'Only the paired owner can view this map.' : map.hostPaired === true
+    // The local host's position never leaves the game.
+    ? 'Only you can see operator positions. The LAN host’s position stays hidden.'
+    // Legacy monitoring continues while the host decides whether to enable OP locations.
+    : 'OP locations are off for this connection. See Agent setup to upgrade and pair this world once.';
+  // Render the private cards from the latest accepted snapshot.
   const cards=(map?.players || []).map(p=>{
     const known=p.heights.filter(h=>h!==null),low=Math.min(...known),high=Math.max(...known);
     const cells=p.terrain ? '<canvas width="20" height="20" data-map-pixels="'+safe(p.terrain)+'"></canvas>'
       : p.heights.map(h=>'<span style="background:'+(h===null?'#222a2c':'hsl(100 27% '+Math.round(25+45*(h-low)/Math.max(1,high-low))+'%)')+'" title="'+(h===null?'Chunk not loaded':'Surface Y '+h)+'"></span>').join('');
     const x=(32+((p.x%16+16)%16)+.5)/80*100,z=(32+((p.z%16+16)%16)+.5)/80*100;
     const wp=map.addons?.xaerominimap ? '<button class="button small" data-xaero-waypoint="'+safe(JSON.stringify({name:p.name,x:p.x,y:p.y,z:p.z,version:map.addons.xaerominimap}))+'">Export Xaero waypoint</button>' : '';
-    return '<article><h3>'+safe(p.name)+'</h3><p>X '+p.x+' · Y '+p.y+' · Z '+p.z+' · '+safe(p.dimension)+'</p><div class="igso-chunks" role="img" aria-label="Five by five chunk map, north at the top">'+cells+'<i style="left:'+x+'%;top:'+z+'%"></i></div>'+wp+'</article>';
+    // Label operators so the host can identify their positions at a glance.
+    const badge = p.operator === true ? ' · OP' : '';
+    // Keep the name escaped next to its role and coordinates.
+    return '<article><h3>'+safe(p.name)+badge+'</h3><p>X '+p.x+' · Y '+p.y+' · Z '+p.z+' · '+safe(p.dimension)+'</p><div class="igso-chunks" role="img" aria-label="Five by five chunk map, north at the top">'+cells+'<i style="left:'+x+'%;top:'+z+'%"></i></div>'+wp+'</article>';
   }).join('');
-  return '<section class="panel panel-pad"><h2>Live player map</h2><p>'+(Number.isInteger(count)?count+' online. ':'')+'Host and operator positions are hidden.</p>'+(names.length?'<p>Installed on this host · '+names.join(' · ')+'</p>':'')+(cards?'<p>North is up. Each map covers 80 × 80 blocks. Dark gray marks unloaded chunks.</p><div class="player-maps">'+cards+'</div>':'<p>'+(Array.isArray(map?.players)?'No visible players.':'Waiting for a current map from a linked connector.')+'</p>')+'</section>';
+  // Explain the pairing policy even when there are no visible players.
+  return '<section class="panel panel-pad"><h2>Live player map</h2><p>'+(Number.isInteger(count)?count+' online. ':'')+privacy+'</p>'+(names.length?'<p>Installed on this host · '+names.join(' · ')+'</p>':'')+(cards?'<p>North is up. Each map covers 80 × 80 blocks. Dark gray marks unloaded chunks.</p><div class="player-maps">'+cards+'</div>':'<p>'+(Array.isArray(map?.players)?'No visible players.':'Waiting for a current map from a linked connector.')+'</p>')+'</section>';
 }
 
 export function drawTerrain(root) {

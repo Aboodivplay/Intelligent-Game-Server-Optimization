@@ -1,7 +1,6 @@
 import { saveReading, recordCrash, monitorView } from './monitoring.ts';
 import { worldPairing } from './world-pairing.ts';
 import { minecraftVersions, minecraftLoaders } from './minecraft-versions.js';
-import { predictServerRisk } from './prediction.js';
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 // Database admin credentials are injected by Supabase, never sent to GitHub.
@@ -10,7 +9,8 @@ const publicKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const admin = createClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const allowedOrigin = 'https://aboodivplay.github.io';
-const serverFields = 'id,name,threshold,manual_override,last_seen,minecraft_version,loader,sample_interval,risk_email';
+// Keep owner_id for the private monitor check. presentServer selects the public dashboard fields.
+const serverFields = 'id,owner_id,name,threshold,manual_override,last_seen,minecraft_version,loader,sample_interval,risk_email';
 
 function reply(data: unknown, status = 200, origin = '') {
   return new Response(JSON.stringify(data), { status, headers: {
@@ -232,7 +232,8 @@ Deno.serve(async request => {
     if (monitor && request.method==='GET') {
       const s=checked(await userClient.from('igso_servers').select(serverFields).eq('id',monitor[1]).eq('owner_id',userId).maybeSingle());
       if (!s) reject('Server not found.',404);
-      return reply(await monitorView(admin,s,new URL(request.url).searchParams.get('reports')==='1'),200,origin);
+      // Pass the verified account through to the private map reader.
+      return reply(await monitorView(admin,s,userId,new URL(request.url).searchParams.get('reports')==='1'),200,origin);
     }
     const access = await invitationRoutes(request,path,identity.data.user,origin,userClient);
     if (access) return access;
@@ -346,12 +347,13 @@ Deno.serve(async request => {
       }));
       // Only the signed-in owner's selected server supplies this forecast window.
       const ownedServers = servers.map(presentServer);
-      const selected = ownedServers.find((server: any) => server.id === id);
       const telemetry = rows.reverse().map((row: any) => row.payload);
-      const first = servers.find((s:any)=>s.id===id);
-      const monitoring=first ? await monitorView(admin,first,true) : {};
-      const prediction = monitoring.prediction || predictServerRisk(telemetry, selected);
-      return reply({ servers: ownedServers, telemetry, ...monitoring, prediction, audit }, 200, origin);
+      // Look up the selection in this account's owned servers before reading private data.
+      const selected = servers.find((server:any) => server.id === id);
+      // Forecasts are calculated on ingestion. An empty workspace has no forecast to read.
+      const monitoring = selected ? await monitorView(admin, selected, userId, true) : {prediction:{state:'offline'}};
+      // Return the saved forecast with the same map that the live polling route uses.
+      return reply({ servers: ownedServers, telemetry, ...monitoring, audit }, 200, origin);
     }
     reject('Endpoint not found.', 404);
   } catch (error) {

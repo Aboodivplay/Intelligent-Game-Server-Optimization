@@ -2,9 +2,9 @@ name: Workspace checks
 on:
   push:
     branches: [main]
-    paths: ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**', 'collector/**', '.github/workflows/workspace-checks.yml']
+    paths: ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**', 'collector/**', 'collector.zip', 'training-source.zip', '.github/workflows/workspace-checks.yml']
   pull_request:
-    paths: ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**', 'collector/**', '.github/workflows/workspace-checks.yml']
+    paths: ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**', 'collector/**', 'collector.zip', 'training-source.zip', '.github/workflows/workspace-checks.yml']
 
 permissions:
   contents: read
@@ -25,6 +25,15 @@ jobs:
         run: npm install --no-save --package-lock=false playwright-core@1.55.1
       - name: Check the published mod archives
         run: python3 tests/mod-archives.py
+      # Use the runner's Python environment to check the offline baseline at both cadences.
+      - name: Check reviewed baseline windows
+        run: |
+          # Isolate the trainer's dependency from the runner environment.
+          python3 -m venv "$RUNNER_TEMP/baseline"
+          # Install the numerical library used by the standalone trainer.
+          "$RUNNER_TEMP/baseline/bin/pip" install numpy==2.2.6
+          # Check healthy, confirmed crash and interrupted observation windows.
+          "$RUNNER_TEMP/baseline/bin/python" tests/baseline-windows.py
       - name: Check desktop and mobile workspaces
         run: |
           python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/igso-web.log 2>&1 &

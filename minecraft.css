@@ -109,20 +109,12 @@
 .minecraft-theme .telemetry-chart { height:265px; padding:19px; }
 .minecraft-theme .telemetry-chart text { fill:#acbec2; font-size:10px; }
 .minecraft-theme .empty-state { padding:54px 28px; background:radial-gradient(ellipse at 50% 0,#35534455,transparent 65%),#192428; }
-.minecraft-theme .empty-symbol { color:#b2dc87; width:68px; height:68px; line-height:64px; margin:0 auto 24px; background:#293c30; border:1px solid #506947; box-shadow:5px 5px 0 #101c19; }
+
 .minecraft-theme .empty-state h2 { font-size:26px; color:#edf1e4; }
 .minecraft-theme .empty-state p { max-width:490px; color:#b4c4c5; font-size:13px; }
 .minecraft-theme .empty-state .field-hint { font-size:11px; color:#98aeb2; }
 .minecraft-theme .code { background:#0e181d; border-color:#384d53; color:#bad6a6; font-size:12px; }
-.world-maps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); gap:20px; }
-.player-map { width:100%; display:block; min-height:180px; background:#142329; }
-.console-input { display:flex; gap:12px; align-items:center; }
-.console-input input { flex:1; min-width:0; font-family:Consolas,monospace; }
-.console-log { padding:22px; max-height:650px; overflow:auto; background:#111b20; font-family:Consolas,monospace; }
-.console-log article { border-bottom:1px solid #34464a; padding:15px 0; }
-.console-log small { color:#a9c2a4; }
-.console-log pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:10px 0; }
-.command-output { color:#c5d5cd; }
+
 .danger-zone { margin-top:25px; border-color:#80504d!important; }
 .danger-zone p { margin:16px 0 20px; }
 
@@ -151,7 +143,6 @@
   .edition-label { font-size:9px; letter-spacing:1.3px; }
   .mc-panorama::after { background:linear-gradient(90deg,#10252bed,#17313ab0 55%,#17313a22); }
 
-
   .minecraft-theme .workspace-sidebar { padding:10px 12px; }
   .minecraft-theme .workspace-sidebar nav { gap:5px; }.workspace-sidebar nav svg { width:16px; height:16px; }
   .minecraft-theme .workspace-sidebar nav button { font-size:11px; gap:8px; }
@@ -168,7 +159,7 @@
   .minecraft-theme .empty-state { padding:36px 19px; }.minecraft-theme .empty-state h2 { font-size:23px; }
   .minecraft-theme .definition-list > div { gap:12px; }
   .minecraft-theme .setting-row { align-items:flex-start; }
-  .console-input { flex-wrap:wrap; }.console-input button { width:100%; }
+  
 }
 
 /* Keep the native text caret for typing in a server name or command. */

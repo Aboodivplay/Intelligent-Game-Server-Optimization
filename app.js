@@ -1,12 +1,12 @@
-import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=22';
-import { pairWorld } from './pairing.js?v=connector-22';
+import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=connector-23';
+import { pairWorld } from './pairing.js?v=connector-23';
 import { manageInvites, bindShared, sharedPage } from './sharing.js?v=accounts-live-22';
-import { agentConfig, loaderField } from './monitoring.js?v=connector-22';
+import { agentConfig, loaderField } from './monitoring.js?v=connector-23';
 import { showAccountSecurity } from './account-security.js?v=accounts-live-22';
-import { api, openApp, escapeHtml as safe, download, agentEndpoint } from './api.js?v=accounts-live-22';
+import { api, openApp, escapeHtml as safe, download } from './api.js?v=accounts-live-22';
 import { hasSavedSession, readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './session.js?v=accounts-live-22';
 import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=connector-22';
-import { forecastPanel, versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-22';
+import { forecastPanel, versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-23';
 
 // Only navigation and current UI state live here. Server records come from the API.
 let user = null;
@@ -563,32 +563,89 @@ app.addEventListener('click',event=>{
   toast('Choose a waypoints.txt from this Xaero installation to match its format.');
   exportWaypoint(JSON.parse(button.dataset.xaeroWaypoint),picker,download,toast);
 });
-let monitorTick=0, monitorBusy=false;
-setInterval(async()=>{
-  const tab=activeTab,id=serverId,owner=user;
-  if (monitorBusy || !owner || !id || location.hash!=='#minecraft' || document.hidden || modal.open || !['Predictions','Live players'].includes(tab)) return;
-  const reports=tab==='Predictions' && monitorTick++%5===0;
-  const same=()=>owner===user && id===serverId && location.hash==='#minecraft' && tab===activeTab;
-  monitorBusy=true;
+// Store the last markup outside the DOM so coordinates are never duplicated in HTML attributes.
+const renderedPanels = new WeakMap();
+// Count prediction polls to avoid fetching crash history every second.
+let monitorTick = 0;
+// Allow at most one live request at a time on slow connections.
+let monitorBusy = false;
+
+// Preserve expanded reports and terrain canvases when the returned content is unchanged.
+function updatePanel(panel, html) {
+  // A tab switch can remove the panel before its response arrives.
+  if (!panel || renderedPanels.get(panel) === html) return;
+  // Insert markup produced by the dashboard's display functions.
+  panel.innerHTML = html;
+  // Cache this version for the next comparison.
+  renderedPanels.set(panel, html);
+  // Paint any new terrain canvases after adding them to the page.
+  drawTerrain(panel);
+}
+
+// Fetch only the selected owner's active live view.
+async function refreshMonitor() {
+  // Record who requested this update and which server it belongs to.
+  const owner = user, id = serverId;
+  // Map cards and predictions are the two views that need one-second updates.
+  const predicting = activeTab === 'Predictions';
+  // Stop if the user is signed out, navigating or outside the live views.
+  if (!owner || !id || location.hash !== '#minecraft' || (!predicting && activeTab !== 'Live players')) return;
+  // Hold the exact element to detect a view that was replaced during the request.
+  const panel = document.querySelector(predicting ? '#live-risk' : '#live-player-map');
+  // Ignore a view that has not finished rendering for this server.
+  if (!panel || loadedServerId !== id) return;
+  // Expire private cards even if a previous fetch is taking too long.
+  const maxAge = 3000 * (selectedServer()?.intervalSeconds || 1);
+  // Use the last accepted sample time to decide whether coordinates are current.
+  if (!predicting && dashboard.playerMap && !(Date.now() - Date.parse(dashboard.observedAt) < maxAge)) {
+    // Prevent a tab change from restoring an expired snapshot.
+    dashboard.playerMap = null;
+    // Replace coordinates with a waiting message.
+    updatePanel(panel, playersPanel(null, selectedServer(), null));
+  }
+  // Wait for the active request, a visible page and a closed dialog.
+  if (monitorBusy || document.hidden || modal.open) return;
+  // Include crash history every fifth prediction poll.
+  const reports = predicting && monitorTick++ % 5 === 0;
+  // Discard results after navigation, account changes or a new server selection.
+  const current = () => owner === user && id === serverId && location.hash === '#minecraft' && panel.isConnected;
+  // Lock the poll until its request finishes.
+  monitorBusy = true;
   try {
-    const live=await api('/servers/'+encodeURIComponent(id)+'/monitor'+(reports?'?reports=1':''));
-    if (!same()) return;
-    const element=document.querySelector(tab==='Predictions'?'#live-risk':'#live-player-map');
-    if (element) {
-      const html=tab==='Predictions'?forecastPanel(live.prediction,selectedServer()):playersPanel(live.playerMap,selectedServer(),live.playerCount);
-      if(element.dataset.last!==html){element.innerHTML=html;element.dataset.last=html;drawTerrain(element);}
+    // The API verifies ownership on this route before reading the private map.
+    const live = await api('/servers/' + encodeURIComponent(id) + '/monitor' + (reports ? '?reports=1' : ''));
+    // Never place a previous world's response into a new view.
+    if (!current()) return;
+    // Predictions display the score computed at ingestion time.
+    if (predicting) {
+      // Replace the forecast card only when the reading changes.
+      updatePanel(panel, forecastPanel(live.prediction, selectedServer()));
+      // Preserve the previous history between report requests.
+      if (reports) updatePanel(document.querySelector('#crash-reports'), crashPanel(live));
+    } else {
+      // Capture the source time for later freshness checks.
+      dashboard.observedAt = live.observedAt;
+      // Drop delayed or undated responses before drawing any positions.
+      dashboard.playerMap = Date.now() - Date.parse(live.observedAt) < maxAge ? live.playerMap : null;
+      // Show only the current owner's map and online count.
+      updatePanel(panel, playersPanel(dashboard.playerMap, selectedServer(), live.playerCount));
     }
-    if (reports) {
-      const panel=document.querySelector('#crash-reports'), html=crashPanel(live);
-      if (panel && panel.dataset.last!==html) {panel.innerHTML=html;panel.dataset.last=html;}
-    }
-  } catch(error) {
-    if (!same()) return;
-    if (error.status===401 || error.code==='mfa_required') return showWorkspaceError(error);
-    const element=document.querySelector(tab==='Predictions'?'#live-risk':'#live-player-map');
-    if (element) { delete element.dataset.last; element.textContent='Live updates temporarily unavailable. Reconnecting…'; }
-  } finally {monitorBusy=false;}
-},1000);
+  } catch (error) {
+    // An error from a replaced view should not affect the new one.
+    if (!current()) return;
+    // Clear cached positions immediately when the request fails.
+    dashboard.playerMap = null;
+    // Return to the access screen when sign-in or verification is required.
+    if (error.status === 401 || error.code === 'mfa_required') return showWorkspaceError(error);
+    // Remove stale content while the next poll retries.
+    updatePanel(panel, 'Live updates temporarily unavailable. Reconnecting…');
+  } finally {
+    // Release the lock even after an error or navigation.
+    monitorBusy = false;
+  }
+}
+// Match the connector's default sampling interval.
+setInterval(refreshMonitor, 1000);
 window.addEventListener('igso-signed-out',()=>{user=null;serverId='';loadedServerId='';dashboard={servers:[],telemetry:[],audit:[]};modal.close();location.hash='login';renderRoute();});
 window.addEventListener('hashchange', renderRoute);
 document.addEventListener('visibilitychange', () => {

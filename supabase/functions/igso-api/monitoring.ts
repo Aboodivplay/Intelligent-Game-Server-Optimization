@@ -10,18 +10,27 @@ function invalid():never { throw Object.assign(new Error('Invalid diagnostic dat
 export function privateMap(value:any) {
   if (!value) return null;
   if (!Array.isArray(value.players) || value.players.length>32) return null;
-  const players = value.players.filter((p:any) => p && /^[A-Za-z0-9_]{1,16}$/.test(p.name) &&
+  // Older connectors omit this flag and already exclude operators.
+  const hostPaired = value.hostPaired === true;
+  // Check the role before accepting coordinates from a host-paired connector.
+  const players = value.players.filter((p:any) => p &&
+    // A missing role is valid only for a legacy map, which contains regular players.
+    (p.operator === false || (hostPaired ? p.operator === true : p.operator === undefined)) &&
+    // Minecraft names are short identifiers that can be displayed on cards.
+    /^[A-Za-z0-9_]{1,16}$/.test(p.name) &&
     [p.x,p.y,p.z].every(x=>Number.isInteger(x) && Math.abs(x)<=30000000) &&
     typeof p.dimension==='string' && /^[a-z0-9_.-]+:[a-z0-9_./-]{1,100}$/.test(p.dimension) &&
     Array.isArray(p.heights) && p.heights.length===25 && p.heights.every((h:any)=>h===null || Number.isInteger(h)&&Math.abs(h)<=32768))
-    .map(({name,x,y,z,dimension,heights,terrain}:any)=>({name,x,y,z,dimension,heights,
+    // Copy only display fields and normalize the operator badge to a boolean.
+    .map(({name,x,y,z,dimension,heights,terrain,operator}:any)=>({name,x,y,z,dimension,heights,operator:operator === true,
       terrain:typeof terrain==='string' && /^(?:[0-9a-f]{3}|---){400}$/.test(terrain) ? terrain : undefined}));
   const addons:Record<string,string> = {};
   for (const id of ['xaerominimap','xaeroworldmap','journeymap']) {
     const version=value.addons?.[id];
     if (typeof version==='string' && /^[a-z0-9+._-]{1,64}$/i.test(version)) addons[id]=version;
   }
-  return {players,addons};
+  // This flag explains restricted visibility. It never authorizes a dashboard reader.
+  return {players,addons,hostPaired};
 }
 
 export async function recordCrash(db:any,s:any,body:any) {
@@ -77,7 +86,10 @@ async function notifyOwner(db:any,server:any,job:any) {
   } catch { /* A later sample retries the same email while its forecast is still timely. */ }
 }
 
-export async function monitorView(db:any,s:any,withReports:boolean) {
+// Both owner routes must check the verified account before using the privileged database client.
+export async function monitorView(db:any, s:any, viewerId:string, withReports:boolean) {
+  // A missing identity or a different owner must never reach the private map query.
+  if (!viewerId || s.owner_id !== viewerId) throw Object.assign(new Error('Server not found.'), {status:404});
   const [latest,map,crashes]=await Promise.all([
     db.from('igso_telemetry').select('recorded_at,forecast,player_count:payload->players').eq('server_id',s.id).order('recorded_at',{ascending:false}).limit(1).maybeSingle(),
     db.from('igso_live_maps').select('observed_at,snapshot').eq('server_id',s.id).maybeSingle(),

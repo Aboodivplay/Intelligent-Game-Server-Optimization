@@ -23,7 +23,7 @@ final class LinkSettings {
         endpoint = endpoint(values.getProperty("endpoint", ""));
         serverId = UUID.fromString(values.getProperty("server-id", "").trim());
         agentKey = values.getProperty("agent-key", "").trim();
-        seconds = Integer.parseInt(values.getProperty("interval-seconds", "2").trim());
+        seconds = Integer.parseInt(values.getProperty("interval-seconds", "1").trim());
         if (!agentKey.matches("[a-f0-9]{64}") || seconds < 1 || seconds > 5) {
             throw new IllegalArgumentException("Invalid connector settings.");
         }

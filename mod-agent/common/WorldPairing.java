@@ -53,7 +53,7 @@ final class WorldPairing implements AutoCloseable {
             Properties values = new Properties();
             values.setProperty("pairing-secret", HexFormat.of().formatHex(random));
             values.setProperty("pairing-issued", Long.toString(minute()));
-            values.setProperty("interval-seconds", "2");
+            values.setProperty("interval-seconds", "1");
             String base = System.getProperty("igso.api.url", API).replaceFirst("/+$", "");
             values.setProperty("endpoint", LinkSettings.endpoint(base + "/telemetry").toString());
             try { write(file, values, false); } catch (FileAlreadyExistsException raced) { /* Use the existing file. */ }

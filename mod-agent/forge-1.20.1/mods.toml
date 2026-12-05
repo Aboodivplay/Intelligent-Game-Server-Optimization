@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="igso_monitor"
-version="2.1.0"
+version="2.2.0"
 displayName="IGSO Minecraft Connector"
 displayTest="IGNORE_ALL_VERSION"
 description="Sends aggregate Minecraft server readings to the configured IGSO dashboard."

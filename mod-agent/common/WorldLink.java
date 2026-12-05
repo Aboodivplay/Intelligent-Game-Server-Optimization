@@ -17,6 +17,7 @@ final class WorldLink {
     private WorldPairing pairing;
     private LinkSettings settings;
     private TelemetrySender sender;
+    private CrashReports reports;
     private OperatingSystemMXBean cpu;
     private boolean opened;
     private long previous;
@@ -33,6 +34,7 @@ final class WorldLink {
             pairing = WorldPairing.load(file);
             if (pairing != null) return;
             settings = new LinkSettings(file);
+            reports = new CrashReports(settings);
             cpu = ManagementFactory.getPlatformMXBean(OperatingSystemMXBean.class);
             if (cpu == null) {
                 LOG.log(System.Logger.Level.WARNING, "IGSO cannot read host CPU usage in this Java runtime.");
@@ -108,6 +110,8 @@ final class WorldLink {
     void onStop() {
         if (pairing != null) pairing.close();
         pairing = null;
+        if (reports != null) reports.close();
+        reports = null;
         if (sender != null) sender.close();
         sender = null;
         settings = null;

@@ -38,7 +38,7 @@ final class TelemetrySender implements AutoCloseable {
         nextWarning = now + TimeUnit.MINUTES.toNanos(1);
     }
 
-    private int post(byte[] payload) throws IOException {
+    static int post(LinkSettings settings, byte[] payload) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) settings.endpoint.toURL().openConnection();
         try {
             connection.setRequestMethod("POST");
@@ -69,7 +69,7 @@ final class TelemetrySender implements AutoCloseable {
                 while (running) {
                     int status = -1;
                     try {
-                        status = post(payload);
+                        status = post(settings, payload);
                     } catch (IOException unavailable) {
                         // A timeout can also mean that only the acknowledgement was lost.
                     }

@@ -83,11 +83,17 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
     # Minecraft 1.21.9 changed the operator list lookup from GameProfile to NameAndId.
     if tuple(map(int, game.split("."))) >= (1, 21, 9):
         pairing = java / "WorldPairing.java"
-        pairing.write_text(pairing.read_text().replace("getOps().get(player.getGameProfile())", "getOps().get(player.nameAndId())"))
+        pairing.write_text(pairing.read_text().replace("getOps().get(player.getGameProfile())", "getOps().get(player.nameAndId())").replace("isOp(player.getGameProfile())", "isOp(player.nameAndId())"))
     # Minecraft added nanosecond tick reporting in 1.20.3.
     metrics_template = "1.20.1" if game in ("1.20.1","1.20.2") else "26.3"
     metrics = (source / ("game-" + metrics_template) / "WorldMetrics.java").read_text()
     (java / "WorldMetrics.java").write_text(metrics.replace('"' + metrics_template + '"', '"' + game + '"'))
+    # Query the active loader so optional map versions match this particular installation.
+    if forge:
+        lookup = 'net.minecraftforge.fml.ModList.get().getModContainerById(id).map(c -> c.getModInfo().getVersion().toString()).orElse("")'
+    else:
+        lookup = 'net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(id).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("")'
+    (java / "MapAddons.java").write_text('package edu.petra.igso.mods; final class MapAddons { static String version(String id) { return ' + lookup + '; } }')
     resources = root / "src/main/resources"
     resources.mkdir(parents=True)
     if forge:

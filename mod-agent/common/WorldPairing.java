@@ -45,6 +45,23 @@ final class WorldPairing implements AutoCloseable {
             throw new IllegalArgumentException("Invalid pairing endpoint");
     }
 
+    static Path configFor(MinecraftServer server) throws IOException {
+        Path save = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toRealPath();
+        Path marker = save.resolve("igso-world-id");
+        if (!Files.exists(marker)) {
+            try { Files.writeString(marker,UUID.randomUUID().toString(),StandardOpenOption.CREATE_NEW); }
+            catch (FileAlreadyExistsException existing) { /* A marker already identifies this save. */ }
+        }
+        UUID world = UUID.fromString(Files.readString(marker).trim());
+        String binding = digest(save.toString()+"/"+world).substring(0,32);
+        return Path.of("config","igso-worlds",binding,"igso.properties");
+    }
+
+    static boolean hiddenPlayer(MinecraftServer server, ServerPlayer player) {
+        return player.getGameProfile().equals(server.getSingleplayerProfile())
+            || server.getPlayerList().isOp(player.getGameProfile());
+    }
+
     static WorldPairing load(Path file) throws IOException {
         if (!Files.exists(file)) {
             Files.createDirectories(file.getParent());

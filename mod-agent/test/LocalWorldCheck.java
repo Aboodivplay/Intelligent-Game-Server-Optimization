@@ -87,7 +87,11 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                     if (!Double.isFinite(value) || value < 0) throw new AssertionError(field);
                 }
                 Properties saved = new Properties();
-                try (var in = Files.newBufferedReader(config)) { saved.load(in); }
+                if (row.getAsJsonObject("playerMap").getAsJsonArray("players").size()!=0) throw new AssertionError("Host location leaked");
+                try (var configs = Files.walk(Path.of("config","igso-worlds"))) {
+                    Path paired = configs.filter(p -> p.getFileName().toString().equals("igso.properties")).findFirst().orElseThrow();
+                    try (var in = Files.newBufferedReader(paired)) { saved.load(in); }
+                }
                 if (saved.containsKey("pairing-secret") || !serverId.equals(saved.getProperty("server-id"))
                         || !key.get().equals(saved.getProperty("agent-key"))) throw new AssertionError("Config was not linked");
                 System.out.println("IGSO world pairing: owner chat code, automatic config and authenticated player telemetry passed.");

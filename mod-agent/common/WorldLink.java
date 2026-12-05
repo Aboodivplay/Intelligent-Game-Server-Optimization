@@ -27,10 +27,10 @@ final class WorldLink {
         this.loader = loader;
     }
 
-    private void open(long now) {
+    private void open(MinecraftServer server, long now) {
         opened = true;
         try {
-            Path file = Path.of("config", "igso.properties");
+            Path file = WorldPairing.configFor(server);
             pairing = WorldPairing.load(file);
             if (pairing != null) return;
             settings = new LinkSettings(file);
@@ -51,14 +51,14 @@ final class WorldLink {
     void onTick(MinecraftServer server) {
         long now = System.nanoTime();
         if (!opened) {
-            open(now);
+            open(server, now);
             return;
         }
         if (pairing != null) {
             try {
                 if (pairing.tick(server, loader)) {
                     onStop();
-                    open(now);
+                    open(server, now);
                 }
             } catch (IOException | RuntimeException failure) {
                 onStop();
@@ -97,6 +97,7 @@ final class WorldLink {
             sample.addProperty("mspt", mspt);
             sample.addProperty("players", server.getPlayerCount());
             sample.addProperty("entities", WorldMetrics.entities(server));
+            sample.add("playerMap", PlayerMap.snapshot(server));
             sender.offer(sample.toString());
         } catch (RuntimeException | LinkageError failure) {
             // A failed sensor must not interrupt a world tick. Retry on the next world open.

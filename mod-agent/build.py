@@ -91,6 +91,8 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
     # Query the active loader so optional map versions match this particular installation.
     if forge:
         lookup = 'net.minecraftforge.fml.ModList.get().getModContainerById(id).map(c -> c.getModInfo().getVersion().toString()).orElse("")'
+        if game.startswith("26."):
+            lookup = lookup.replace("ModList.get().", "ModList.")
     else:
         lookup = 'net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(id).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("")'
     (java / "MapAddons.java").write_text('package edu.petra.igso.mods; final class MapAddons { static String version(String id) { return ' + lookup + '; } }')

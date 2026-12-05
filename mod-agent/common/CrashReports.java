@@ -18,26 +18,37 @@ final class CrashReports implements AutoCloseable {
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss");
     private final LinkSettings settings;
     private final Path state;
+    private final Instant began = Instant.now();
+    private final Path run;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(task -> {
         Thread thread = new Thread(task, "igso-crash-reports");
         thread.setDaemon(true);
         return thread;
     });
-    private final Thread shutdown = new Thread(this::scan, "igso-final-crash-check");
+    private final Thread shutdown = new Thread(() -> check(true), "igso-final-crash-check");
 
     CrashReports(LinkSettings settings) {
         this.settings = settings;
         state = Path.of("config","igso-crash-reports",settings.serverId.toString());
-        worker.scheduleWithFixedDelay(this::scan, 0, 30, TimeUnit.SECONDS);
+        run = state.resolve(began.toEpochMilli()+".run");
+        worker.scheduleWithFixedDelay(() -> check(false), 0, 30, TimeUnit.SECONDS);
         Runtime.getRuntime().addShutdownHook(shutdown);
     }
 
-    private synchronized void scan() {
+    private synchronized void check(boolean stopping) {
         try {
             Files.createDirectories(state);
-            Path start = state.resolve("monitoring-since");
-            if (!Files.exists(start)) Files.writeString(start,Instant.now().toString(),StandardOpenOption.CREATE_NEW);
-            Instant since = Instant.parse(Files.readString(start).trim()).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+            // Bounds tie delayed uploads to actual runs of this world, even in a shared profile.
+            Instant end = Instant.now().plusSeconds(stopping ? 0 : 60);
+            Files.writeString(run,Long.toString(end.toEpochMilli()));
+            java.util.List<long[]> runs = new java.util.ArrayList<>();
+            try (DirectoryStream<Path> records = Files.newDirectoryStream(state,"*.run")) {
+                for (Path record : records) {
+                    long from = Long.parseLong(record.getFileName().toString().replace(".run",""));
+                    long until = Long.parseLong(Files.readString(record));
+                    runs.add(new long[]{from/1000,until/1000});
+                }
+            }
             Path folder = Path.of("crash-reports");
             if (!Files.isDirectory(folder)) return;
             try (DirectoryStream<Path> files = Files.newDirectoryStream(folder,"*-server.txt")) {
@@ -46,7 +57,8 @@ final class CrashReports implements AutoCloseable {
                     Matcher match = FILE.matcher(name);
                     if (!match.matches() || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.exists(state.resolve(name+".sent"))) continue;
                     Instant time = LocalDateTime.parse(match.group(1),CLOCK).atZone(ZoneId.systemDefault()).toInstant();
-                    if (time.isBefore(since) || time.isBefore(Instant.now().minus(Duration.ofDays(30)))) continue;
+                    if (time.isBefore(Instant.now().minus(Duration.ofDays(30))) || runs.stream().noneMatch(r ->
+                            time.getEpochSecond()>=r[0] && time.getEpochSecond()<=r[1])) continue;
                     JsonObject report = excerpt(file);
                     if (report == null) continue;
                     report.addProperty("event","server-crash");
@@ -97,7 +109,7 @@ final class CrashReports implements AutoCloseable {
         worker.shutdownNow();
         try { Runtime.getRuntime().removeShutdownHook(shutdown); } catch (IllegalStateException stopping) { return; }
         // Minecraft may finish writing the file after the stop event. The next world open retries it.
-        Thread last = new Thread(this::scan,"igso-world-close-check");
+        Thread last = new Thread(() -> check(true),"igso-world-close-check");
         last.setDaemon(true);
         last.start();
     }

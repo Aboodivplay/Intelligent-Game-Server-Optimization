@@ -150,6 +150,7 @@ rootProject.name = 'igso-monitor'
 plugins {{ id '{plugin}' version '1.19.4' }}
 group = 'edu.petra.igso'
 version = '2.4.0'
+repositories {{ maven {{ url = 'https://maven-central.storage-download.googleapis.com/maven2' }} }}
 dependencies {{
     minecraft 'com.mojang:minecraft:{args.version}'
     {mapping}

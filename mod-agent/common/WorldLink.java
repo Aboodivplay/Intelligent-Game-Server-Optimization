@@ -38,11 +38,7 @@ final class WorldLink {
             control = new DistanceControl();
             reports = new CrashReports(settings);
             cpu = ManagementFactory.getPlatformMXBean(OperatingSystemMXBean.class);
-            if (cpu == null) {
-                LOG.log(System.Logger.Level.WARNING, "IGSO cannot read host CPU usage in this Java runtime.");
-                return;
-            }
-            cpu.getCpuLoad();
+            if (cpu != null) cpu.getCpuLoad();
             previous = now;
             sender = new TelemetrySender(settings);
         } catch (IOException | RuntimeException unavailable) {
@@ -84,9 +80,9 @@ final class WorldLink {
         previous = now;
 
         try {
-            double load = cpu.getCpuLoad();
+            double load = cpu==null ? -1 : cpu.getCpuLoad();
             double mspt = WorldMetrics.mspt(server);
-            if (!Double.isFinite(load) || load < 0 || !Double.isFinite(mspt) || mspt < 0) return;
+            // Missing sensor values remain explicit so incomplete inputs never reach a model.
             Runtime heap = Runtime.getRuntime();
             long used = heap.totalMemory() - heap.freeMemory();
             long max = heap.maxMemory();
@@ -103,12 +99,12 @@ final class WorldLink {
             }
             sample.addProperty("platform", loader);
             sample.addProperty("minecraftVersion", WorldMetrics.VERSION);
-            sample.addProperty("cpu", Math.min(100.0, 100 * load));
+            sample.addProperty("cpu", Double.isFinite(load) && load>=0 ? Double.valueOf(Math.min(100.0, 100 * load)) : null);
             sample.addProperty("memory", used * 100.0 / max);
             sample.addProperty("memoryUsedMb", used / 1048576);
             sample.addProperty("memoryMaxMb", max / 1048576);
             sample.addProperty("tps", tps);
-            sample.addProperty("mspt", mspt);
+            sample.addProperty("mspt",Double.isFinite(mspt) && mspt>=0 ? Double.valueOf(mspt) : null);
             sample.addProperty("players", server.getPlayerCount());
             sample.addProperty("entities", WorldMetrics.entities(server));
             // Legacy links keep sending regular readings while OP locations require host pairing.

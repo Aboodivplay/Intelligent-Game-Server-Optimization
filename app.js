@@ -69,6 +69,17 @@ async function loadDashboard() {
   dashboard = data;
   if (!dashboard.servers.some(server => server.id === serverId)) serverId = dashboard.servers[0]?.id || '';
   loadedServerId = serverId;
+  notifyEpisode(serverId,data.warning);
+}
+
+function notifyEpisode(id,warning){
+  if(!id||!warning||!Number.isSafeInteger(warning.id)||document.hidden)return;
+  try{
+    const k='igso-notices-'+id;
+    if(localStorage.getItem(k)==='yes' && Number(localStorage.getItem(k+'-seen')||0)<warning.id){
+      localStorage.setItem(k+'-seen',String(warning.id));toast('New five-minute slowdown warning. Open Remediation to review it.');
+    }
+  }catch{ /* Alert history is available when browser storage is disabled. */ }
 }
 
 function drawDashboard() {
@@ -429,6 +440,12 @@ function confirmClearAudit() {
 }
 
 function bindControls(scope = document) {
+  const notices=scope.querySelector('#slowdown-notices');
+  if(notices){
+    const k='igso-notices-'+selectedServer()?.id;
+    try{notices.checked=localStorage.getItem(k)==='yes';}catch{notices.disabled=true;}
+    notices.onchange=()=>{try{localStorage.setItem(k,notices.checked?'yes':'no');}catch{toast('This browser could not save the preference.');}};
+  }
   mount(scope.querySelector("#owner-controls"),selectedServer()?.id);
   scope.querySelectorAll('[data-open]').forEach(button => button.onclick = event => { event.preventDefault(); openApp(button.dataset.open); });
   scope.querySelector('[data-game="minecraft"]')?.addEventListener('click', () => { activeTab = 'Overview'; location.hash = 'minecraft'; });
@@ -618,6 +635,7 @@ async function refreshMonitor() {
     const live = await api('/servers/' + encodeURIComponent(id) + '/monitor' + (reports ? '?reports=1' : ''));
     // Never place a previous world's response into a new view.
     if (!current()) return;
+    notifyEpisode(id,live.warning);
     // Predictions display the score computed at ingestion time.
     if (predicting) {
       // Replace the forecast card only when the reading changes.

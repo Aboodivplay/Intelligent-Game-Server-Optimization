@@ -101,7 +101,9 @@ export async function monitorView(db:any, s:any, viewerId:string, withReports:bo
   const row=data(latest), loc=data(map);
   const fresh=!!s.last_seen && Date.now()-Date.parse(s.last_seen)<3000*(s.sample_interval||1);
   const mapFresh=fresh && loc && Date.parse(loc.observed_at)>=Date.parse(s.last_seen) && Date.now()-Date.parse(loc.observed_at)<3000*(s.sample_interval||1);
-  return {prediction:fresh ? (row?.forecast || {state:'collecting',available:0,required:60}) : {state:'offline'},
+  const warning=fresh && row?.forecast?.slowdown?.elevated ? data(await db.from('igso_episodes').select('id,observed')
+    .eq('server_id',s.id).is('closed',null).maybeSingle()) : null;
+  return {warning,prediction:fresh ? (row?.forecast || {state:'collecting',available:0,required:60}) : {state:'offline'},
     playerMap:mapFresh ? loc.snapshot : null, playerCount:fresh ? row?.player_count : null, observedAt:fresh ? row?.recorded_at : null,
     crashes:data(crashes),emailConfigured:mailReady,emailEnabled:s.risk_email};
 }

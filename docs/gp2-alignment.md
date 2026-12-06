@@ -1,38 +1,50 @@
-# GP2 design and implementation review
+# GP2 requirements and operator guide
 
-Reviewed against **Full Documentation GP2 Revised** and **GP2 Project Analysis and Design**. This comparison covers the GitHub Pages workspace, its deployed Supabase API, the Forge and Fabric monitoring mods and the offline training package.
+This guide follows the 18 functional requirements in Full Documentation GP2 Revised. It distinguishes implemented behavior, automated evidence and field acceptance. A feature can work in a test world while its performance on a busy server remains unmeasured.
 
-## What can be demonstrated
-
-Sign in, open Minecraft and select Remediation. The account audit log works even before a server has been connected. Clear history asks for confirmation, saves the account’s position in the log and leaves later events visible. Show cleared entries brings retained actions back into view. The page shows the newest 100 records within the 90-day window. A database test with two temporary accounts checked ownership, retry behavior and preservation of action records.
-
-The terrain and item graphics are interface artwork. Monitoring uses recorded server telemetry. An empty workspace shows how to connect a server. The Predictions tab shows the experimental LSTM score once the selected server has enough fresh readings. The research target shown on the site is five minutes before degradation.
-
-Administrators can register a Forge or Fabric server on the supported loader and release combinations from 1.20.1 through 26.3 and grant read-only dashboard sections to specific verified emails. Invitation codes are single-use, expire in 24 hours and can be revoked. Database checks exercise the owner and observer boundaries, edits, replay and revocation.
-
-The Forge and Fabric agents capture six aggregate game and host signals. Source timestamps and sample IDs survive retries. The optional Python collector stores samples in SQLite and relays them to the cloud. In a controlled one-minute upstream outage, 30 two-second samples remained available after a relay restart and drained in source order. A measured gameplay evaluation with labeled crash outcomes is still needed.
-
-## Functional requirements
-
-| GP2 requirement | Evidence in the preview | Work remaining for the final system |
+| ID | Behavior | Evidence and limits |
 | --- | --- | --- |
-| FR01, FR06 · Agent and hosting | Server connectors cover 23 Fabric and 21 Forge releases from 1.20.1 through 26.3. They collect CPU, heap, TPS, MSPT, entities and players every 1–5 seconds (default 1). The Python receiver uses SQLite. | Verify installation and observed signals on dedicated game servers under load. |
-| FR02, FR03, FR07 · Predictions and contributors | The downloadable logistic baseline builds windows from past observations and uses a five-minute target. The hosted LSTM is adapted to six live inputs and a five-minute crash horizon. The owner sees the score, model version, window end time and configured threshold. | Forecasts are saved per sample and compared with crash timestamps. Explain contributing signals. Validate warnings against degradation events. |
-| FR04, FR09 · Monitoring and input quality | Mod samples keep source timestamps and IDs, are deduplicated and can fill gaps without moving the heartbeat backwards. Mod freshness expires after three configured intervals. | Measure update latency on actual gameplay. |
-| FR05, FR15 · Access and enrollment | Owners issue, scope, edit and revoke invitations. Observers receive only permitted sections for their server. Owner controls still require the owner session. | Record the two-role demonstration for the final assessment. |
-| FR08 · Retention | The dashboard queries 30 days of telemetry and 90 days of audit entries. Clearing the visible history preserves the stored records. | Verify scheduled physical expiry for telemetry, predictions and alerts at 30 days and audits at 90 days. No cleanup job was visible in the deployed scheduler during review. |
-| FR10, FR11 · Model lifecycle and alerts | The offline baseline uses chronological splits, a six-minute gap and training-only normalization. The per-server threshold controls the live forecast status. See the [LSTM evaluation](../ml/README.md) for session splits and measured synthetic scores. | Owner email preferences and a 30-minute cooldown are implemented. Configure and verify a sender and implement reviewed model promotion. Measure event-level outcomes on independent sessions. |
-| FR12, FR14, FR17 · Recovery controls | The dashboard saves a manual override. The monitoring mods collect readings only. | Implement recommendation approval, rejection and override, bounded simulation-distance changes, cooldowns, restoration and before/after audit evidence. |
-| FR13 · Export | Telemetry CSV and JSON include the server ID and sample times. Both telemetry and training downloads include the server ID and export time in the filename. The training JSON includes samples and incident labels. | Add activity and prediction exports when the corresponding records are available. |
-| FR16 · Delivery under load | The mod has a bounded asynchronous queue. SQLite-backed relay retries survive restart. A controlled one-minute outage exercises backlog recovery. | Measure overhead and recovery with a running game under load. |
-| FR18 · Demonstration | Without a connected server the live workspace displays an empty state. | Verify the separately labeled demonstration path if using prerecorded scenarios for assessment. |
+| FR01 | Capture UTC time, CPU, JVM heap, TPS, MSPT, entities and players every 1–5 seconds. Unavailable CPU or MSPT remains empty. | Fabric 26.3 world test. The interval applies during ticking gameplay. |
+| FR02 | Score the onset of a sustained slowdown in the next five minutes. Keep the crash LSTM separate. | Trend baseline and optional logistic model. Test sequences cover threshold boundaries. Field accuracy is open. |
+| FR03 | Show signals that raise the slowdown score and measured values. On elevated crash scores, compare each signal with its training mean. | Values are associations. Inspect the game before deciding to act. |
+| FR04 | Overview shows measurements, timestamps, trend and forecast. Remediation lists episodes and decisions. | Desktop and phone browser tests. |
+| FR05 | Verify the account and current session. Scope invited readers to their assigned sections. Keep locations, decisions and model promotion private. | Owner and observer tests in SQL, JS and the browser. Multiplayer field demonstration is open. |
+| FR06 | Build a Forge 1.20.1 mod without changing engine code. | Forge game test exercises the simulation-distance API. 44 loader and release combinations have download checks. |
+| FR07 | Show horizon, generation and observation times, version and threshold. | Both scores are experimental. Calibration is open. |
+| FR08 | Expire telemetry, its forecasts, slowdown episodes, crash reports and queued warnings at 30 days. Keep action evidence and account audits 90 days. | pg_cron runs every ten minutes. Sample cleanup removes up to 20,000 expired rows per run. Check backlog after prolonged outages. Live maps are replaced and stale locations hidden immediately. |
+| FR09 | Validate fields, deduplicate sample IDs and use past readings from one continuous launch. | Gaps, unavailable values, mismatches and stale windows suppress scoring. Version 2.4 adds launch IDs. |
+| FR10 | Train offline, evaluate held-out launches, review a candidate, promote or restore the trend baseline. | Model and dataset hashes identify the reviewed report. Metrics are supplied by the owner. Reproduce them independently. |
+| FR11 | Set a score threshold from 50–99%, initially 80%. Opt into browser notices. A slowdown alert remains open through sustained high scores and new episodes have a five-minute cooldown. | SQL deduplication. Separate crash mail requires a configured sender and has a 30-minute cooldown. Mail delivery is unverified. |
+| FR12 | Set interval, bounds, cooldown and automatic mode under Remediation. | Backend checks ranges. Runtime interval updates require connector 2.4 and a direct dashboard connection. |
+| FR13 | Export telemetry, forecasts, alerts or intervention records with server IDs and times as JSON or CSV. | Owner route pages by record ID. Large exports use multiple downloads. Training exports have separate labels. |
+| FR14 | Propose, approve, reject or pause. Review a separate restoration. | SQL checks override cancellation before dispatch. An already sent request can finish. |
+| FR15 | Pair using a short-lived host code, then use a revocable per-world credential. | Integrated world test covers automatic configuration and excludes host position. Older connections can pair again. |
+| FR16 | Bound retries and queue size, count sampling gaps, suppress stale scores and block stale decisions. | Delivery and SQLite outage tests. Agent queue holds 120 samples in memory. The SQLite collector offers durable storage but does not relay controls. |
+| FR17 | Reduce distance by one chunk and restore its recorded value on the same launch. | Forge 1.20.1 dedicated only. SQL, Java and Forge tests cover separate parts. Full hosted round trip on a dedicated server is open. |
+| FR18 | Practice in a clearly labeled, isolated simulation. | demo.html has no account client. Browser policy blocks network connections. Example values and decisions remain local. |
 
-## Acceptance evidence still needed
+## Read an alert
 
-The automated outage check restarted the relay halfway through a 60-second outage. All 30 samples reached the test receiver in source order, and the queue drained 1.11 seconds after recovery. Browser checks exercised creating a code, using it once in a separate session, changing visible sections, revoking access and downloading each loader/version pair. [Workspace test run](https://github.com/Aboodivplay/Intelligent-Game-Server-Optimization/actions/runs/45463715141)
+Each forecast uses a continuous five-minute history. A slowdown begins when the trailing 30-second mean is below 18 TPS or above 50 ms per tick for at least 30 continuous seconds. Training assigns onset to the first observed crossing in the sustained period. The live panel distinguishes a crossing under observation from a confirmed slowdown. The forecast applies to future onsets while current conditions are within the limits.
 
-For the live demonstration, connect a player to the dedicated server and compare its version and player count with Overview. Check consecutive source timestamps and MSPT in Telemetry history. Stop the server and record the first dashboard refresh that shows it offline after three sampling intervals.
+The trend baseline projects the change between the first and latest 30-second averages forward by five minutes. It scores the more concerning projection. A projected boundary yields 0.80. Scaling constants of 0.5 TPS and 5 ms are design choices. The learned alternative uses the current TPS deficit and mean tick time plus their projected changes. Neither score establishes causation. The [crash model](../ml/README.md) uses different labels and inputs.
 
-The documents call for at most five percentage points of additional host CPU, at least 95% of updates within two seconds, and at least 80% event-level precision and recall at five minutes. They also specify an eight-hour run, a 60-second outage, recovery within 30 seconds, stale status after three sampling intervals, and reaching an alert or action in at most two interactions. These remain evaluation targets. The downloadable baseline and a working website do not establish these measurements.
+## Train and review
 
-The remaining checks include privacy of player-level data under live conditions and an incident trace linking a recommendation, the operator’s decision and the measured outcome. The monitoring mods report aggregate counts and a separate live snapshot. Only a host-paired connection includes operators. Validate the owner and observer views with a real operator on LAN and on a dedicated server.
+1. Use connector 2.4 and export training data regularly under Predictions. Collect at least three nonoverlapping world launches from one server. Each split needs eligible healthy windows and future events. Export before retention expires. Files contain up to 10,000 samples each.
+2. From the repository root, run `node ml/slowdown.mjs launch1.json launch2.json launch3.json > candidate.json` with Node 22. All files contribute to the dataset hash. Repeated sample IDs are deduplicated. Old samples lacking launch IDs are skipped. A gap ends a continuous segment.
+3. The newest fifth of launches is the test split and the preceding fifth is validation, with at least one launch in each. The trainer fits scaling and logistic weights on the remaining launches. It excludes windows lacking sufficient follow-up to confirm an onset. Overlapping windows remain in the same launch.
+4. At the fixed 0.80 threshold, inspect episode counts, matched events, excluded events, false alerts per eligible normal hour and median lead time. Preserve the original report and raw exports privately. Report uncertainty with small samples. Keep test launches untouched during tuning.
+5. Under Remediation, stage the JSON. Validation and test each need event precision and recall of at least 80%. The service checks the supplied report, separate launch identifiers and the server ID. It cannot establish provenance from JSON alone. Verify the dataset and reproduce the report before selecting Promote. Selecting Restore trend baseline also disables automatic actions.
+
+## Try a reversible change
+
+On a test Forge 1.20.1 dedicated server, pair the host, keep the world ticking and open Remediation. The measured distance must fit within the chosen range of 4–10 chunks. Enable controls for this launch. Start in manual mode. Reduce by one chunk, review the proposed values and approve. Proposals last two minutes. Approval permits dispatch for ten seconds on a fresh sample. The server thread checks the launch, request sequence, deadline, freshness, prior value, bounds and cooldown. Receipts report the observed value. A missing receipt leaves the outcome unknown. Further changes stay blocked pending a receipt or a restart.
+
+After the cooldown, propose and approve restoration. The default wait is 300 seconds, configurable from 30 to 3,600. Automation additionally requires a successful manual change and restoration on the current launch, a promoted candidate and an 80% threshold. An eligible new elevated episode can request one reduction. Restoration is always reviewed. Override cancels pending decisions through the dispatch boundary. Restarting reloads server.properties and disarms the policy. Keep the server clock synchronized.
+
+## Acceptance record
+
+Check [GitHub Actions](https://github.com/Aboodivplay/Intelligent-Game-Server-Optimization/actions) for the exact revision. Run the tests in tests/control-cycle.sql and tests/automatic-policy.sql in a disposable database with the migrations installed. Their fixtures roll back. The Java test uses the game test server’s player list. The browser tests use simulated service responses. The hosted retention job is igso-record-retention. Review its last execution in cron.job_run_details.
+
+Field acceptance still requires a recorded owner and observer session, a dedicated Forge action receipt followed by restoration, measured CPU overhead within five percentage points, 95% of eligible updates available within two seconds, and an eight-hour run including a 60-second outage with recovery within 30 seconds. Evaluate five-minute event precision and recall on independent real sessions. The target for each is 80%. Document warning lead time and false alerts. A successful build supplies no field accuracy estimate.

@@ -22,6 +22,7 @@ final class WorldLink {
     private boolean opened;
     private long previous;
     private int ticks;
+    private DistanceControl control;
 
     WorldLink(String loader) {
         this.loader = loader;
@@ -34,6 +35,7 @@ final class WorldLink {
             pairing = WorldPairing.load(file);
             if (pairing != null) return;
             settings = new LinkSettings(file);
+            control = new DistanceControl();
             reports = new CrashReports(settings);
             cpu = ManagementFactory.getPlatformMXBean(OperatingSystemMXBean.class);
             if (cpu == null) {
@@ -69,9 +71,14 @@ final class WorldLink {
             return;
         }
         if (sender == null) return;
+        String permit=sender.instruction.getAndSet(null);
+        if (permit!=null && settings.hostPaired) {
+            control.accept(permit, () -> ServerDistance.read(server), n -> ServerDistance.apply(server,n),System.currentTimeMillis(), now);
+        }
+        int period=sender.interval;
         ticks++;
         long elapsed = now - previous;
-        if (elapsed < TimeUnit.SECONDS.toNanos(settings.seconds)) return;
+        if (elapsed < TimeUnit.SECONDS.toNanos(period)) return;
         double tps = Math.min(20.0, ticks * 1_000_000_000.0 / elapsed);
         ticks = 0;
         previous = now;
@@ -87,7 +94,13 @@ final class WorldLink {
             sample.addProperty("serverId", settings.serverId.toString());
             sample.addProperty("sampleId", UUID.randomUUID().toString());
             sample.addProperty("timestamp", Instant.now().toString());
-            sample.addProperty("intervalSeconds", settings.seconds);
+            sample.addProperty("intervalSeconds", period);
+            sample.addProperty("worldSession",control.session);
+            if (settings.hostPaired && ServerDistance.read(server)>0) {
+                sample.addProperty("distance",ServerDistance.read(server));
+                sample.addProperty("verified",control.verified());
+                sample.addProperty("receipt",control.receipt);
+            }
             sample.addProperty("platform", loader);
             sample.addProperty("minecraftVersion", WorldMetrics.VERSION);
             sample.addProperty("cpu", Math.min(100.0, 100 * load));

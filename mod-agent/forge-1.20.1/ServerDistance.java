@@ -1,0 +1,13 @@
+package edu.petra.igso.mods;
+
+import net.minecraft.server.MinecraftServer;
+
+/** Updates the running server. Restarting reloads the server.properties value. */
+final class ServerDistance {
+    static int read(MinecraftServer server) {
+        return server.isDedicatedServer()?server.getPlayerList().getSimulationDistance():0;
+    }
+    static void apply(MinecraftServer server,int value) {
+        if (server.isDedicatedServer()) server.getPlayerList().setSimulationDistance(value);
+    }
+}

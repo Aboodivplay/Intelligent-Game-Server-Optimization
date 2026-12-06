@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "igso_monitor",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "name": "IGSO Minecraft Connector",
   "environment": "*",
   "entrypoints": {

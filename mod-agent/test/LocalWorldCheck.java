@@ -1,4 +1,4 @@
-package edu.petra.igso.check;
+package edu.petra.igso.mods;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -39,6 +39,17 @@ public final class LocalWorldCheck implements FabricClientGameTest {
         });
         AtomicReference<JsonObject> observed = new AtomicReference<>();
         AtomicReference<JsonObject> crash = new AtomicReference<>();
+        AtomicReference<JsonObject> card=new AtomicReference<>();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server->{
+            if(card.get()!=null)return;
+            for(var level:server.getAllLevels())for(var player:level.players()){
+                var p=PlayerMap.card(level,player,true);
+                if(p.get("x").getAsInt()==player.getBlockX() && p.get("y").getAsInt()==player.getBlockY()
+                  && p.get("z").getAsInt()==player.getBlockZ() && p.has("terrain")
+                  && p.get("terrain").getAsString().matches("(?:[0-9a-f]{3}|---){400}")
+                  && p.get("dimension").getAsString().equals("minecraft:overworld"))card.set(p);
+            }
+        });
         HttpServer receiver = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         receiver.createContext("/pairings/finish", exchange -> {
             try {
@@ -88,6 +99,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                     double value = row.get(field).getAsDouble();
                     if (!Double.isFinite(value) || value < 0) throw new AssertionError(field);
                 }
+                if(card.get()==null)throw new AssertionError("Missing terrain or XYZ in map card");
                 Properties saved = new Properties();
                 if (row.getAsJsonObject("playerMap").getAsJsonArray("players").size()!=0) throw new AssertionError("Host location leaked");
                 try (var configs = Files.walk(Path.of("config","igso-worlds"))) {

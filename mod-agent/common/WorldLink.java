@@ -15,6 +15,8 @@ final class WorldLink {
     private static final System.Logger LOG = System.getLogger("IGSO");
     private final String loader;
     private WorldPairing pairing;
+    private WorldPairing upgrade;
+    private Path upgradeFile, primary;
     private LinkSettings settings;
     private TelemetrySender sender;
     private CrashReports reports;
@@ -41,10 +43,23 @@ final class WorldLink {
             if (cpu != null) cpu.getCpuLoad();
             previous = now;
             sender = new TelemetrySender(settings);
+            // Keep telemetry active while the local host proves ownership of an older link.
+            if (!settings.hostPaired && WorldPairing.cloud(settings.endpoint)) {
+                primary=file;
+                upgradeFile=file.resolveSibling("host-upgrade.properties");
+                upgrade=WorldPairing.load(upgradeFile);
+                if (upgrade==null) finishUpgrade();
+            }
         } catch (IOException | RuntimeException unavailable) {
             // Point the host to the folder used by per-world configurations.
             LOG.log(System.Logger.Level.WARNING, "IGSO could not start. Check config/igso-worlds/ and reopen the world.");
         }
+    }
+
+    private void finishUpgrade() throws IOException {
+        if (!new LinkSettings(upgradeFile).hostPaired) throw new IOException("Incomplete host pairing");
+        java.nio.file.Files.move(upgradeFile,primary,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        onStop();
     }
 
     void onTick(MinecraftServer server) {
@@ -65,6 +80,14 @@ final class WorldLink {
                 LOG.log(System.Logger.Level.WARNING, "IGSO could not update pairing. Check the config folder and reopen the world.");
             }
             return;
+        }
+        if (upgrade!=null) {
+            try {
+                if(upgrade.tick(server,loader)) { finishUpgrade(); return; }
+            } catch(IOException | RuntimeException failure) {
+                upgrade.close();upgrade=null;
+                LOG.log(System.Logger.Level.WARNING,"Host pairing upgrade interrupted. Restart the world to retry.");
+            }
         }
         if (sender == null) return;
         String permit=sender.instruction.getAndSet(null);
@@ -123,6 +146,8 @@ final class WorldLink {
     }
 
     void onStop() {
+        if (upgrade!=null) upgrade.close();
+        upgrade=null;
         if (pairing != null) pairing.close();
         pairing = null;
         if (reports != null) reports.close();

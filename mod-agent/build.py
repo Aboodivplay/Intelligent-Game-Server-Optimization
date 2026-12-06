@@ -178,7 +178,7 @@ tasks.withType(JavaCompile).configureEach {{ options.release = {java_version} }}
         shutil.copyfile(source / "test/LocalWorldCheck.java", test / "java/LocalWorldCheck.java")
         (test / "resources/fabric.mod.json").write_text(json.dumps({
             "schemaVersion": 1, "id": "igso_world_check", "version": "1", "environment": "client",
-            "entrypoints": {"fabric-client-gametest": ["edu.petra.igso.check.LocalWorldCheck"]},
+            "entrypoints": {"fabric-client-gametest": ["edu.petra.igso.mods.LocalWorldCheck"]},
         }))
         with (root / "build.gradle").open("a") as script:
             script.write("""

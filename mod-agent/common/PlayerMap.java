@@ -27,12 +27,35 @@ final class PlayerMap {
         }
         return pixels.toString();
     }
+    static JsonObject card(ServerLevel level,ServerPlayer player,boolean operator){
+        JsonObject row = new JsonObject();
+        // Let the private dashboard distinguish operators from regular players.
+        row.addProperty("operator", operator);
+        row.addProperty("name",player.getName().getString());
+        row.addProperty("x",player.getBlockX()); row.addProperty("y",player.getBlockY()); row.addProperty("z",player.getBlockZ());
+        String dimension = level.dimension().toString();
+        row.addProperty("dimension",dimension.substring(dimension.lastIndexOf(" / ")+3).replace("]",""));
+        JsonArray heights = new JsonArray();
+        for (int dz=-2; dz<=2; dz++) for (int dx=-2; dx<=2; dx++) {
+            try {
+            var chunk = level.getChunkSource().getChunkNow((player.getBlockX()>>4)+dx,(player.getBlockZ()>>4)+dz);
+            if (chunk == null) heights.add(JsonNull.INSTANCE);
+            else heights.add(chunk.getHeight(Heightmap.Types.WORLD_SURFACE,8,8));
+            } catch (LinkageError | RuntimeException missing) { heights.add(JsonNull.INSTANCE); }
+        }
+        row.add("heights",heights);
+        try { row.addProperty("terrain",surface(level,player.getBlockX()>>4,player.getBlockZ()>>4)); }
+        catch (LinkageError | RuntimeException unsupported) { /* Fall back to heights. */ }
+        return row;
+    }
+
     // Build one private snapshot for this world using the access mode of its saved pairing.
     static JsonObject snapshot(MinecraftServer server, boolean hostPaired) {
         JsonObject map = new JsonObject(), addons = new JsonObject();
         JsonArray players = new JsonArray();
         for (String id : new String[]{"xaerominimap","xaeroworldmap","journeymap"}) {
-            String version = MapAddons.version(id);
+            String version;
+            try { version=MapAddons.version(id); } catch (LinkageError | RuntimeException unavailable) { continue; }
             if (!version.isEmpty()) addons.addProperty(id,version);
         }
         for (ServerLevel level : server.getAllLevels()) {
@@ -43,22 +66,7 @@ final class PlayerMap {
                 boolean operator = WorldPairing.isOperator(server, player);
                 // Older or manually configured connections have no proof of host pairing.
                 if (operator && !hostPaired) continue;
-                JsonObject row = new JsonObject();
-                // Let the private dashboard distinguish operators from regular players.
-                row.addProperty("operator", operator);
-                row.addProperty("name",player.getName().getString());
-                row.addProperty("x",player.getBlockX()); row.addProperty("y",player.getBlockY()); row.addProperty("z",player.getBlockZ());
-                String dimension = level.dimension().toString();
-                row.addProperty("dimension",dimension.substring(dimension.lastIndexOf(" / ")+3).replace("]",""));
-                JsonArray heights = new JsonArray();
-                for (int dz=-2; dz<=2; dz++) for (int dx=-2; dx<=2; dx++) {
-                    var chunk = level.getChunkSource().getChunkNow((player.getBlockX()>>4)+dx,(player.getBlockZ()>>4)+dz);
-                    if (chunk == null) heights.add(JsonNull.INSTANCE);
-                    else heights.add(chunk.getHeight(Heightmap.Types.WORLD_SURFACE,8,8));
-                }
-                row.add("heights",heights);
-                row.addProperty("terrain",surface(level,player.getBlockX()>>4,player.getBlockZ()>>4));
-                players.add(row);
+                players.add(card(level,player,operator));
             }
         }
         // Explain to a legacy owner why the operator cards are still hidden.

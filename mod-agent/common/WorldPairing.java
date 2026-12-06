@@ -47,6 +47,10 @@ final class WorldPairing implements AutoCloseable {
             throw new IllegalArgumentException("Invalid pairing endpoint");
     }
 
+    static boolean cloud(URI endpoint) {
+        return endpoint.toString().equals(System.getProperty("igso.api.url",API)+"/telemetry");
+    }
+
     static Path configFor(MinecraftServer server) throws IOException {
         Path save = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toRealPath();
         Path marker = save.resolve("igso-world-id");
@@ -196,7 +200,7 @@ final class WorldPairing implements AutoCloseable {
         }
         for (ServerPlayer player : admins) {
             if (notified.add(player.getUUID())) {
-                player.sendSystemMessage(Component.literal("IGSO: Minecraft dashboard > Connect server > Pair with code. Click to copy: ")
+                player.sendSystemMessage(Component.literal("IGSO pairing code (click to copy). Existing dashboard? Settings > Pair this world. New server? Connect server. ")
                         .append(ComponentUtils.copyOnClickText(displayCode())));
             }
         }

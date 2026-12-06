@@ -2,7 +2,6 @@ name: Workspace checks
 run-name: "Check dashboard and services · #${{ github.run_number }}"
 on:
   push:
-    branches: [main, gp2-controls]
     paths: ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**', 'collector/**', 'collector.zip', 'training-source.zip', '.github/workflows/workspace-checks.yml']
   pull_request:
     paths: ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**', 'collector/**', 'collector.zip', 'training-source.zip', '.github/workflows/workspace-checks.yml']

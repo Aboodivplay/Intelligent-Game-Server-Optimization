@@ -39,6 +39,16 @@ public final class LocalWorldCheck implements FabricClientGameTest {
         });
         AtomicReference<JsonObject> observed = new AtomicReference<>();
         AtomicReference<JsonObject> crash = new AtomicReference<>();
+        // Seed a legacy per-world link to exercise the upgrade that existing hosts use.
+        AtomicReference<Path> legacy=new AtomicReference<>();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server->{
+            try {
+                Path path=WorldPairing.configFor(server);
+                Files.createDirectories(path.getParent());
+                Files.writeString(path,"server-id="+serverId+"\nagent-key="+"0".repeat(64)+"\ninterval-seconds=2\nendpoint="+System.getProperty("igso.api.url")+"/telemetry\n");
+                legacy.set(path);
+            } catch(java.io.IOException e){throw new IllegalStateException(e);}
+        });
         AtomicReference<JsonObject> card=new AtomicReference<>();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server->{
             if(card.get()!=null)return;
@@ -100,6 +110,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                     if (!Double.isFinite(value) || value < 0) throw new AssertionError(field);
                 }
                 if(card.get()==null)throw new AssertionError("Missing terrain or XYZ in map card");
+                if(legacy.get()==null || Files.exists(legacy.get().resolveSibling("host-upgrade.properties")))throw new AssertionError("Legacy pairing did not finish");
                 Properties saved = new Properties();
                 if (row.getAsJsonObject("playerMap").getAsJsonArray("players").size()!=0) throw new AssertionError("Host location leaked");
                 try (var configs = Files.walk(Path.of("config","igso-worlds"))) {

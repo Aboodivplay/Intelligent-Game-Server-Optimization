@@ -446,7 +446,11 @@ function bindControls(scope = document) {
     try{notices.checked=localStorage.getItem(k)==='yes';}catch{notices.disabled=true;}
     notices.onchange=()=>{try{localStorage.setItem(k,notices.checked?'yes':'no');}catch{toast('This browser could not save the preference.');}};
   }
-  mount(scope.querySelector("#owner-controls"),selectedServer()?.id);
+  const controls=scope.querySelector("#owner-controls");
+  if(controls&&selectedServer()){
+    if(dashboard.controlVersion===1) mount(controls,selectedServer().id);
+    else controls.innerHTML='<p class="notice">The live service is running its previous version. Distance controls and slowdown alerts will appear after the service update.</p>';
+  }
   scope.querySelectorAll('[data-open]').forEach(button => button.onclick = event => { event.preventDefault(); openApp(button.dataset.open); });
   scope.querySelector('[data-game="minecraft"]')?.addEventListener('click', () => { activeTab = 'Overview'; location.hash = 'minecraft'; });
   scope.querySelector('#auth-form')?.addEventListener('submit', submitAuth);

@@ -416,7 +416,7 @@ Deno.serve(async request => {
       // Forecasts are calculated on ingestion. An empty workspace has no forecast to read.
       const monitoring = selected ? await monitorView(admin, selected, userId, true) : {prediction:{state:'offline'}};
       // Return the saved forecast with the same map that the live polling route uses.
-      return reply({ servers: ownedServers, telemetry, ...monitoring, audit }, 200, origin);
+      return reply({ controlVersion:1, servers: ownedServers, telemetry, ...monitoring, audit }, 200, origin);
     }
     reject('Endpoint not found.', 404);
   } catch (error) {

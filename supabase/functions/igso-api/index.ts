@@ -1,3 +1,4 @@
+import { modelValid } from './slowdown.js';
 import { saveReading, recordCrash, monitorView } from './monitoring.ts';
 import { worldPairing } from './world-pairing.ts';
 import { minecraftVersions, minecraftLoaders } from './minecraft-versions.js';
@@ -89,6 +90,7 @@ async function recordAudit(owner: string, action: string, detail: string) {
 
 function validateSample(sample: any) {
   for (const [key, maximum] of Object.entries({ cpu: 100, memory: 100, tps: 20, entities: 10000000, players: 1000000 })) {
+    if(key==='cpu' && sample.cpu===null)continue;
     if (!Number.isFinite(sample[key]) || sample[key] < 0 || sample[key] > maximum) reject('Invalid telemetry.');
   }
   if (!Number.isInteger(sample.entities) || !Number.isInteger(sample.players)) reject('Invalid entity or player count.');
@@ -175,14 +177,28 @@ async function modSample(sample:any, server:any, credential:string, origin:strin
   const time = typeof sample.timestamp==='string' ? Date.parse(sample.timestamp) : NaN;
   if (!uuid.test(sample.sampleId) || !Number.isFinite(time) || time > Date.now()+5000 || time < Date.now()-30*86400000 ||
       !Number.isInteger(sample.intervalSeconds) || sample.intervalSeconds<1 || sample.intervalSeconds>5 ||
-      !Number.isFinite(sample.mspt) || sample.mspt<0 || !sample.minecraftVersion) reject('Invalid mod sample or timestamp.');
+      (sample.mspt!==null && !Number.isFinite(sample.mspt)) || sample.mspt<0 || sample.mspt>1000000 || !sample.minecraftVersion) reject('Invalid mod sample or timestamp.');
   const {cpu,memory,tps,entities,players,mspt,memoryUsedMb,memoryMaxMb,minecraftVersion,platform,sampleId,intervalSeconds} = sample;
   const timestamp = new Date(time).toISOString();
-  const reading = {cpu,memory,tps,entities,players,mspt,memoryUsedMb,memoryMaxMb,minecraftVersion,platform,sampleId,intervalSeconds,timestamp};
+  const worldSession=typeof sample.worldSession==='string' && uuid.test(sample.worldSession)?sample.worldSession:undefined;
+  const capable=worldSession && platform==='Forge' && minecraftVersion==='1.20.1' && Number.isInteger(sample.distance) && sample.distance>=2 && sample.distance<=32;
+  const control=capable?{distance:sample.distance,verified:sample.verified===true,
+    receipt:typeof sample.receipt==='string' && /^[1-9]\d{0,17},(applied|refused|unknown),\d{1,2}$/.test(sample.receipt)?sample.receipt:undefined}:{};
+  const reading = {...control,worldSession,cpu,memory,tps,entities,players,mspt,memoryUsedMb,memoryMaxMb,minecraftVersion,platform,sampleId,intervalSeconds,timestamp};
   const result = checked(await admin.rpc('igso_deliver_sample',{target:server.id,credential,sample:sampleId,observed:timestamp,seconds:intervalSeconds,reading}));
   if (result==='unauthorized') reject('Invalid agent credentials or loader.',401);
-  await saveReading(admin,server,reading,sample.playerMap);
-  return reply({received:true, duplicate:result==='duplicate'},result==='duplicate'?200:201,origin);
+  let observed=reading;
+  // Retries must use the original stored payload if the first request stopped during scoring.
+  if(result==='duplicate'){
+    const original=checked(await admin.from('igso_telemetry').select('payload').eq('server_id',server.id).eq('sample_id',sampleId).single());
+    observed=original.payload;
+  }
+  await saveReading(admin,server,observed,result==='duplicate'?null:sample.playerMap);
+  const response=reply({received:true,duplicate:result==='duplicate'},result==='duplicate'?200:201,origin);
+  const delivery=checked(await admin.rpc('igso_control_step',{target:server.id,actor_id:null,credential,op:'sample',arg:{sample:sampleId}}));
+  if(delivery.cadence)response.headers.set('X-IGSO-Interval',String(delivery.cadence));
+  if(delivery.ticket)response.headers.set('X-IGSO-Distance',delivery.ticket);
+  return response;
 }
 
 Deno.serve(async request => {
@@ -227,6 +243,53 @@ Deno.serve(async request => {
     if (path === '/pairings' || path.startsWith('/pairings/')) {
       const result = await pairing(userId);
       if (result) return result;
+    }
+    const controlPath=path.match(/^\/servers\/([a-f0-9-]{36})\/(controls|records)$/);
+    if(controlPath) {
+      const id=controlPath[1];
+      const owns=checked(await userClient.from('igso_servers').select('id').eq('id',id).eq('owner_id',userId).maybeSingle());
+      if(!owns)reject('Server not found.',404);
+      if(controlPath[2]==='records'){
+        if(request.method!=='GET')reject('Method not allowed.',405);
+        const params=new URL(request.url).searchParams;
+        const kind=params.get('kind')||'',days=Number(params.get('days'));
+        const choices:Record<string,string[]>={
+          telemetry:['igso_telemetry','recorded_at','id,server_id,recorded_at,payload'],
+          forecasts:['igso_telemetry','recorded_at','id,server_id,recorded_at,forecast'],
+          actions:['igso_interventions','created','*'],alerts:['igso_episodes','observed','*']
+        };
+        if(!Object.hasOwn(choices,kind) || !Number.isInteger(days) || days<1 || days>(kind==='actions'?90:30))reject('Invalid export range.');
+        const [table,column,fields]=choices[kind];
+        const before=params.get('before');
+        if(before && !/^[1-9]\d{0,17}$/.test(before))reject('Invalid export position.');
+        let query=admin.from(table).select(fields).eq('server_id',id).gte(column,new Date(Date.now()-days*86400000).toISOString()).order('id',{ascending:false}).limit(501);
+        if(before)query=query.lt('id',before);
+        const rows=checked(await query);
+        return reply({rows:rows.slice(0,500),next:rows.length>500?rows[499].id:null},200,origin);
+      }
+      if(!['GET','POST'].includes(request.method))reject('Method not allowed.',405);
+      const b=request.method==='GET'?{op:'view'}:await body(request);
+      let arg=b.arg||{};
+      if(!['view','policy','reduce','restore','approve','reject','candidate','promote','baseline'].includes(b.op))reject('Unsupported decision.');
+      if(b.op==='policy' && (!['enabled','automatic'].every(k=>typeof arg[k]==='boolean') ||
+          !['lo','hi','cadence','cooldown'].every(k=>Number.isInteger(arg[k]))))reject('Check policy values.');
+      if(b.op==='candidate'){
+        if(!modelValid(arg) || arg.serverId!==id || arg.threshold!==0.8)reject('Candidate needs matching server, valid coefficients and at least 80% event precision and recall in validation and test.');
+        const seen=new Set<string>();
+        const summary=(r:any)=>{
+          if(!r || !Array.isArray(r.launches) || !r.launches.length || r.launches.length!==r.sessions || r.launches.length>500)reject('Missing launch identifiers.');
+          for(const launch of r.launches){if(typeof launch!=='string'||!uuid.test(launch)||seen.has(launch.toLowerCase()))reject('Splits must use distinct launches.');seen.add(launch.toLowerCase());}
+          const {events,warnings,matched,sessions,windows,positives}=r;
+          if(![events,warnings,matched,sessions,windows,positives].every(v=>Number.isSafeInteger(v)&&v>=0))reject('Invalid model report.');
+          return {events,warnings,matched,sessions,windows,positives};
+        };
+        const {schema,dataset,weights,center,scale,bias}=arg;
+        arg={schema,dataset,weights,center,scale,bias,training:summary(arg.training),validation:summary(arg.validation),test:summary(arg.test),
+          version:'logistic-'+await hash(JSON.stringify(arg))};
+      }
+      const result=await admin.rpc('igso_control_step',{target:id,actor_id:userId,credential:null,op:b.op,arg});
+      if(result.error)reject('Control was not saved. Check the active world, policy bounds, override, cooldown and pending decisions.',409);
+      return reply(result.data,200,origin);
     }
     const monitor = path.match(/^\/servers\/([a-f0-9-]{36})\/monitor$/);
     if (monitor && request.method==='GET') {

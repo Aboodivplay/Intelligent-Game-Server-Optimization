@@ -1,12 +1,13 @@
-import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=connector-23';
-import { pairWorld } from './pairing.js?v=connector-23';
+import {mount} from './controls.js?v=2.4';
+import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=connector-24';
+import { pairWorld } from './pairing.js?v=connector-24';
 import { manageInvites, bindShared, sharedPage } from './sharing.js?v=accounts-live-22';
-import { agentConfig, loaderField } from './monitoring.js?v=connector-23';
+import { agentConfig, loaderField } from './monitoring.js?v=connector-24';
 import { showAccountSecurity } from './account-security.js?v=accounts-live-22';
 import { api, openApp, escapeHtml as safe, download } from './api.js?v=accounts-live-22';
 import { hasSavedSession, readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './session.js?v=accounts-live-22';
 import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=connector-22';
-import { forecastPanel, versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-23';
+import { forecastPanel, versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-24';
 
 // Only navigation and current UI state live here. Server records come from the API.
 let user = null;
@@ -428,6 +429,7 @@ function confirmClearAudit() {
 }
 
 function bindControls(scope = document) {
+  mount(scope.querySelector("#owner-controls"),selectedServer()?.id);
   scope.querySelectorAll('[data-open]').forEach(button => button.onclick = event => { event.preventDefault(); openApp(button.dataset.open); });
   scope.querySelector('[data-game="minecraft"]')?.addEventListener('click', () => { activeTab = 'Overview'; location.hash = 'minecraft'; });
   scope.querySelector('#auth-form')?.addEventListener('submit', submitAuth);
@@ -545,7 +547,7 @@ function bindControls(scope = document) {
 setInterval(async () => {
   if (['Predictions','Live players'].includes(activeTab) && location.hash==='#minecraft') return;
   if (refreshShared && !document.hidden) return refreshShared();
-  if (location.hash !== '#minecraft' || !user || document.hidden || requestInProgress || modal.open || ['Settings', 'Agent setup'].includes(activeTab)) return;
+  if (location.hash !== '#minecraft' || !user || document.hidden || requestInProgress || modal.open || ['Settings', 'Agent setup','Remediation'].includes(activeTab)) return;
   if (document.activeElement?.closest('.workspace-main button:focus-visible, input, select, textarea')) return;
   requestInProgress = true;
   const tab = activeTab;

@@ -1,6 +1,6 @@
 import { minecraftLoaders, minecraftVersions } from './supabase/functions/igso-api/minecraft-versions.js';
 // Keep the public download instructions consistent with the signed-in setup screen.
-import { hostInstructions, upgradeInstructions, modDownloads } from './monitoring.js?v=connector-23';
+import { hostInstructions, upgradeInstructions, modDownloads } from './monitoring.js?v=connector-24';
 import { publishedMods } from './mods/catalog.js';
 
 const loader = document.querySelector('#loader');

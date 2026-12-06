@@ -1,3 +1,4 @@
+import { forecast } from './slowdown.js';
 import { predictServerRisk } from './prediction.js';
 
 const key = Deno.env.get('RESEND_API_KEY'), from = Deno.env.get('IGSO_ALERT_FROM');
@@ -66,8 +67,10 @@ async function windowFor(db:any,id:string,row:any) {
 
 export async function saveReading(db:any,server:any,row:any,map:any) {
   const fresh=Date.now()-Date.parse(row.timestamp)<3000*row.intervalSeconds;
-  const risk=fresh ? predictServerRisk(await windowFor(db,server.id,row),{online:true,loader:server.loader,
+  const [rows,cfg]=fresh?await Promise.all([windowFor(db,server.id,row),db.from('igso_control').select('model').eq('server_id',server.id).maybeSingle()]):[[],{data:null}];
+  const crash=fresh ? predictServerRisk(rows,{online:true,loader:server.loader,
     minecraftVersion:server.minecraft_version,threshold:server.threshold}) : {state:'delayed'};
+  const risk={...crash,slowdown:forecast(rows,server,data(cfg)?.model)};
   const job=data(await db.rpc('igso_save_risk',{target:server.id,sample:row.sampleId,risk,
     world_map:privateMap(map),mail_ready:mailReady}));
   if (job) await notifyOwner(db,server,job);
@@ -97,7 +100,7 @@ export async function monitorView(db:any, s:any, viewerId:string, withReports:bo
   ]);
   const row=data(latest), loc=data(map);
   const fresh=!!s.last_seen && Date.now()-Date.parse(s.last_seen)<3000*(s.sample_interval||1);
-  const mapFresh=fresh && loc && Date.parse(loc.observed_at)===Date.parse(s.last_seen);
+  const mapFresh=fresh && loc && Date.parse(loc.observed_at)>=Date.parse(s.last_seen) && Date.now()-Date.parse(loc.observed_at)<3000*(s.sample_interval||1);
   return {prediction:fresh ? (row?.forecast || {state:'collecting',available:0,required:60}) : {state:'offline'},
     playerMap:mapFresh ? loc.snapshot : null, playerCount:fresh ? row?.player_count : null, observedAt:fresh ? row?.recorded_at : null,
     crashes:data(crashes),emailConfigured:mailReady,emailEnabled:s.risk_email};

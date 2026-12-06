@@ -28,7 +28,7 @@ export function playersPanel(map,server,count) {
     return '<a class="text-link" target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">'+safe(label)+' '+safe(version)+'</a>';
   });
   // Legacy links omit OPs until the host pairs once with the current connector.
-  const privacy = !map ? 'Only the paired owner can view this map.' : map.hostPaired === true
+  const privacy = !map ? 'Only the paired owner can view this map.' : !Array.isArray(map.players) ? 'The connector sent metrics without a player map. Install the current host connector, then reopen this world.' : map.hostPaired === true
     // The local host's position never leaves the game.
     ? 'Only you can see operator positions. The LAN host’s position stays hidden.'
     // Legacy monitoring continues while the host decides whether to enable OP locations.

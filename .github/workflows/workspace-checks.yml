@@ -1,7 +1,8 @@
 name: Workspace checks
+run-name: "Check dashboard and services · #${{ github.run_number }}"
 on:
   push:
-    branches: [main]
+    branches: [main, gp2-controls]
     paths: ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**', 'collector/**', 'collector.zip', 'training-source.zip', '.github/workflows/workspace-checks.yml']
   pull_request:
     paths: ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**', 'collector/**', 'collector.zip', 'training-source.zip', '.github/workflows/workspace-checks.yml']
@@ -20,19 +21,16 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: node --experimental-strip-types --test tests/session.test.mjs tests/audit.test.mjs tests/prediction.test.mjs tests/live-monitor.test.mjs
+      - name: Check accounts, monitoring and forecasts
+        run: node --experimental-strip-types --test tests/*.test.mjs
       - name: Use the runner's Chrome browser
         run: npm install --no-save --package-lock=false playwright-core@1.55.1
       - name: Check the published mod archives
         run: python3 tests/mod-archives.py
-      # Use the runner's Python environment to check the offline baseline at both cadences.
       - name: Check reviewed baseline windows
         run: |
-          # Isolate the trainer's dependency from the runner environment.
           python3 -m venv "$RUNNER_TEMP/baseline"
-          # Install the numerical library used by the standalone trainer.
           "$RUNNER_TEMP/baseline/bin/pip" install numpy==2.2.6
-          # Check healthy, confirmed crash and interrupted observation windows.
           "$RUNNER_TEMP/baseline/bin/python" tests/baseline-windows.py
       - name: Check desktop and mobile workspaces
         run: |
@@ -46,5 +44,5 @@ jobs:
           python3 -m unittest -v
           python3 outage_check.py
       - name: Check the published sign-in services
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: node tests/published-site.mjs

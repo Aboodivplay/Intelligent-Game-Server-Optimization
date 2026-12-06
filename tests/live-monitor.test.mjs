@@ -33,7 +33,7 @@ test('a fresh sample is scored with the dashboard closed and a claimed warning g
   let saved,claimed=true,delivery=0;
   const db={
     from(table){
-      const q={select:()=>q,eq:()=>q,gte:()=>q,lte:()=>q,order:()=>q,limit:async()=>({data:rows.slice().reverse()}),update:()=>q,then:resolve=>resolve({data:[]})};
+      const q={select:()=>q,eq:()=>q,gte:()=>q,lte:()=>q,maybeSingle:async()=>({data:null}),order:()=>q,limit:async()=>({data:rows.slice().reverse()}),update:()=>q,then:resolve=>resolve({data:[]})};
       return q;
     },
     rpc:async(name,args)=>{assert.equal(name,'igso_save_risk');saved=args;const result=claimed?warning:null;claimed=false;return {data:result};},

@@ -1,0 +1,90 @@
+// Shared by the live service and the offline trainer. Times are capture times.
+export const schema='igso-slowdown-1';
+export const signals=['TPS deficit','Tick duration','TPS decline','Tick duration increase'];
+export const sigmoid=x=>1/(1+Math.exp(-Math.max(-40,Math.min(40,x))));
+export const time=r=>Date.parse(r.timestamp);
+export function continuous(a,b) {
+  const dt=time(b)-time(a);
+  return dt>0 && dt<=b.intervalSeconds*1600+250 &&
+    ['intervalSeconds','worldSession','platform','minecraftVersion'].every(k=>a[k]===b[k]);
+}
+export function valid(r) {
+  return Number.isFinite(time(r)) && Number.isInteger(r.intervalSeconds) && r.intervalSeconds>=1 && r.intervalSeconds<=5 &&
+    ['tps','mspt','cpu','memory','players','entities'].every(k=>Number.isFinite(r[k]) && r[k]>=0) &&
+    r.cpu<=100 && r.memory<=100 && r.tps<=20;
+}
+// Means use actual samples in the half-open interval (t-30s,t].
+export function mean(rows,i) {
+  let count=0,tps=0,mspt=0,t=time(rows[i]);
+  for(let n=i;n>=0;n--) {
+    if(t-time(rows[n])>=30000) return {tps:tps/count,mspt:mspt/count};
+    tps+=rows[n].tps; mspt+=rows[n].mspt; count++;
+  }
+  return null;
+}
+export const bad=m=>!!m && (m.tps<18 || m.mspt>50);
+export function features(rows) {
+  const last=rows.at(-1),end=time(last);
+  let i=rows.length-1;
+  for(;i>=0;i--){
+    if(!valid(rows[i]) || i<rows.length-1 && !continuous(rows[i],rows[i+1]))return;
+    if(end-time(rows[i])>=300000)break;
+  }
+  if(i<0)return;
+  const current=mean(rows,rows.length-1);
+  let earlier=rows.length-1;
+  while(time(rows[earlier])>end-270000)earlier--;
+  const start=mean(rows,earlier);
+  if(!start)return;
+  const slopeScale=300000/(end-time(rows[earlier]));
+  return {current,x:[20-current.tps,current.mspt,(start.tps-current.tps)*slopeScale,(current.mspt-start.mspt)*slopeScale]};
+}
+export function score(x,m){
+  if(m){
+    const parts=x.map((v,j)=>(v-m.center[j])/m.scale[j]*m.weights[j]);
+    return {score:sigmoid(m.bias+parts.reduce((a,b)=>a+b,0)),parts};
+  }
+  // Project a linear trend five minutes forward. A boundary crossing gives a score of 0.8.
+  const tps=(x[0]+x[2]-2)/0.5, mspt=(x[1]+x[3]-50)/5;
+  return {score:sigmoid(Math.log(4)+Math.max(tps,mspt)),
+    parts:tps>=mspt?[x[0]/0.5,0,x[2]/0.5,0]:[0,x[1]/5,0,x[3]/5]};
+}
+export function forecast(rows,s,model=null,now=Date.now()){
+  const last=rows.at(-1),t=last&&time(last);
+  const base={modelVersion:model?.version||'trend-1',horizonMinutes:5,observedAt:last?.timestamp,
+    generatedAt:new Date(now).toISOString(),interpretation:'Experimental slowdown score',threshold:s.threshold/100};
+  if(!last || now-t>=last.intervalSeconds*3000 || t>now+1000)return {...base,state:'offline'};
+  if(s.loader!==last.platform || s.minecraft_version!==last.minecraftVersion)return {...base,state:'version_mismatch'};
+  const f=features(rows);
+  if(!f)return {...base,state:'collecting'};
+  if(bad(f.current)){
+    let n=rows.length-1;
+    while(t-time(rows[n])<30000 && bad(mean(rows,n)))n--;
+    return {...base,current:f.current,state:bad(mean(rows,n))?'degraded':'observing'};
+  }
+  const r=score(f.x,model);
+  return {...base,state:'ready',current:f.current,score:r.score,elevated:r.score>=base.threshold,
+    signals:signals.map((name,i)=>({name,value:f.x[i],contribution:r.parts[i]}))};
+}
+// Onsets are determined retrospectively after 30 seconds of continuous threshold crossings.
+export function onsets(rows) {
+  let since=null,confirmed=false;
+  const out=[];
+  for(let i=0;i<rows.length;i++) {
+    if(!bad(mean(rows,i))){since=null; confirmed=false;continue;}
+    since??=time(rows[i]);
+    if(!confirmed && time(rows[i])-since>=30000){out.push(since);confirmed=true;}
+  }
+  return out;
+}
+export function modelValid(m) {
+  const small=x=>Number.isFinite(x)&&Math.abs(x)<=10000;
+  return m?.schema===schema && /^[a-f0-9]{64}$/.test(m.dataset) && small(m.bias) &&
+    ['weights','center','scale'].every(k=>Array.isArray(m[k]) && m[k].length===4 && m[k].every(small)) &&
+    m.scale.every(v=>v>=1e-6) && ['validation','test'].every(k=>{
+      const r=m[k];
+      return r && ['events','warnings','matched','sessions','windows','positives'].every(x=>Number.isSafeInteger(r[x]) && r[x]>=0) &&
+        r.sessions>0 && r.positives>0 && r.positives<r.windows && r.events>0 && r.warnings>0 &&
+        r.matched<=Math.min(r.events,r.warnings) && r.matched/r.events>=.8 && r.matched/r.warnings>=.8;
+    });
+}

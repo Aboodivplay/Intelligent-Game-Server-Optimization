@@ -6,7 +6,7 @@ import { minecraftLoaders } from './supabase/functions/igso-api/minecraft-versio
 // Reuse the same host-only instructions in setup, downloads and the pairing dialog.
 export const hostInstructions = 'On LAN, click the code in the host’s Minecraft chat. On a dedicated server, open config/igso-worlds/{world}/igso.properties on the host computer and copy only the value of pairing-code. Keep the rest of the file private.';
 // Existing connections keep monitoring until the host chooses to enable OP positions.
-export const upgradeInstructions = 'To enable OP locations on a previously paired world, stop the game or server and rename only that world’s igso.properties to igso.properties.bak. Start it with connector 2.3.0, then enter the new code in Settings → Pair this world on your existing dashboard connection. Future launches reconnect automatically.';
+export const upgradeInstructions = 'Install connector 2.4.0 in the host profile, replacing the older IGSO JAR. Restart Minecraft and open the same world. On LAN, copy the code from host chat. On a dedicated server, read pairing-code from host-upgrade.properties or igso.properties in the world’s config directory. Open Settings → Pair this world for your existing server. Keep the other configuration values private.';
 
 export function loaderField(selected = '') {
   return `<label for="server-loader">Server software</label><select id="server-loader" name="loader" required>
@@ -28,8 +28,8 @@ export function modDownloads(loader, version) {
     return `<p class="notice amber">${noForge ? 'Forge did not publish a loader for this Minecraft release.' : 'A monitoring build for this combination is not available.'}${alternative}</p>`;
   }
   const file = `igso-${loader.toLowerCase()}-${version}`;
-  return `<div class="actions"><a class="button primary" href="mods/${file}.jar?v=2.3.0" download>Download JAR</a>
-    <a class="button" href="mods/${file}.zip?v=2.3.0" download>Download ZIP</a></div>
+  return `<div class="actions"><a class="button primary" href="mods/${file}.jar?v=2.4.0" download>Download JAR</a>
+    <a class="button" href="mods/${file}.zip?v=2.4.0" download>Download ZIP</a></div>
     <p class="field-hint">If your browser blocks the JAR, download the ZIP and extract <code>${file}.jar</code>.
     <a class="text-link" href="https://github.com/Aboodivplay/Intelligent-Game-Server-Optimization/raw/refs/heads/main/mods/${file}.zip">GitHub ZIP mirror</a></p>`;
 }
@@ -41,7 +41,7 @@ export function modGuide(server) {
   const downloads = modDownloads(loader, version);
   if (!publishedMods[loader]?.includes(version)) return `<section class="panel panel-pad"><h2>${safe(loader)} ${safe(version)} monitoring</h2>${downloads}<a class="button" href="downloads.html">Browse all versions</a></section>`;
   return `<section class="panel panel-pad"><h2>${safe(loader)} ${safe(version)} monitoring</h2>
-    <p>IGSO Minecraft Connector 2.3.0 sends performance readings from the host to this dashboard.</p>${downloads}<p><a class="text-link" href="downloads.html?loader=${safe(loader)}&amp;version=${safe(version)}">Browse all versions</a></p>
+    <p>IGSO Minecraft Connector 2.4.0 sends performance readings from the host to this dashboard.</p>${downloads}<p><a class="text-link" href="downloads.html?loader=${safe(loader)}&amp;version=${safe(version)}">Browse all versions</a></p>
     <ol><li>Close Minecraft and open the launcher profile that hosts your world. For a dedicated server, stop it and open the server folder. Put <code>${safe(jar)}</code> in <code>mods/</code>.
     ${loader==='Fabric' ? '<a class="text-link" href="https://modrinth.com/mod/fabric-api/versions?g='+safe(version)+'">Install the matching Fabric API</a> alongside it.' : ''}</li>
     <li>Start the world. ${hostInstructions}</li>

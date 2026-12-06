@@ -1,7 +1,7 @@
 import { api, escapeHtml as safe } from './api.js?v=accounts-live-22';
 
 // Share the installation instructions with the setup and downloads pages.
-import { hostInstructions } from './monitoring.js?v=connector-23';
+import { hostInstructions } from './monitoring.js?v=connector-24';
 
 // The short-lived code goes to the owner's dashboard. The world keeps its private proof on disk.
 export function pairWorld({ server, showModal, manual, connected }) {

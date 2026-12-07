@@ -60,13 +60,19 @@ final class PlayerMap {
         }
         for (ServerLevel level : server.getAllLevels()) {
             for (ServerPlayer player : level.players()) {
-                // Never transmit the integrated host's own position, even with cheats enabled.
-                if (players.size() >= 32 || WorldPairing.isHost(server, player)) continue;
+                // The local host appears only after a private host pairing.
+                boolean host = WorldPairing.isHost(server, player);
+                if (host && !hostPaired) continue;
+                if (players.size() >= 32 && !host) continue;
                 // Refresh operator status on every tick that produces a sample.
                 boolean operator = WorldPairing.isOperator(server, player);
                 // Older or manually configured connections have no proof of host pairing.
                 if (operator && !hostPaired) continue;
-                players.add(card(level,player,operator));
+                JsonObject position = card(level, player, operator);
+                position.addProperty("host", host);
+                // Reserve a place for the host even if their dimension is visited last.
+                if (host && players.size() == 32) players.remove(31);
+                players.add(position);
             }
         }
         // Explain to a legacy owner why the operator cards are still hidden.

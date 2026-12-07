@@ -29,8 +29,8 @@ export function playersPanel(map,server,count) {
   });
   // Legacy links omit OPs until the host pairs once with the current connector.
   const privacy = !map ? 'Only the paired owner can view this map.' : !Array.isArray(map.players) ? 'The connector sent metrics without a player map. Install the current host connector, then reopen this world.' : map.hostPaired === true
-    // The local host's position never leaves the game.
-    ? 'Only you can see operator positions. The LAN host’s position stays hidden.'
+    // A verified owner may read the paired host and operator cards.
+    ? 'Owner view. Your map includes regular players, operators and the LAN host.'
     // Legacy monitoring continues while the host decides whether to enable OP locations.
     : 'OP locations are off for this connection. See Agent setup to upgrade and pair this world once.';
   // Render the private cards from the latest accepted snapshot.
@@ -41,7 +41,7 @@ export function playersPanel(map,server,count) {
     const x=(32+((p.x%16+16)%16)+.5)/80*100,z=(32+((p.z%16+16)%16)+.5)/80*100;
     const wp=map.addons?.xaerominimap ? '<button class="button small" data-xaero-waypoint="'+safe(JSON.stringify({name:p.name,x:p.x,y:p.y,z:p.z,version:map.addons.xaerominimap}))+'">Export Xaero waypoint</button>' : '';
     // Label operators so the host can identify their positions at a glance.
-    const badge = p.operator === true ? ' · OP' : '';
+    const badge = (p.host === true ? ' · Host' : '') + (p.operator === true ? ' · OP' : '');
     // Keep the name escaped next to its role and coordinates.
     return '<article><h3>'+safe(p.name)+badge+'</h3><p>X '+p.x+' · Y '+p.y+' · Z '+p.z+' · '+safe(p.dimension)+'</p><div class="igso-chunks" role="img" aria-label="Five by five chunk map, north at the top">'+cells+'<i style="left:'+x+'%;top:'+z+'%"></i></div>'+wp+'</article>';
   }).join('');

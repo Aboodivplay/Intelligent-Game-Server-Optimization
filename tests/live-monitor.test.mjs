@@ -69,12 +69,19 @@ test('only a host-paired snapshot accepts operator coordinates',()=>{
   assert.deepEqual([row.operator,row.x,row.y,row.z],[true,-17,74,9]);
 });
 
+test('a host card survives only a host-paired snapshot',()=>{
+  const host={host:true,operator:false,name:'Host',x:14,y:70,z:-9,dimension:'minecraft:overworld',heights:Array(25).fill(null),terrain:'29a'.repeat(400)};
+  assert.deepEqual(privateMap({hostPaired:false,players:[host]}).players,[]);
+  const [card]=privateMap({hostPaired:true,players:[host]}).players;
+  assert.deepEqual([card.host,card.x,card.y,card.z,card.terrain],[true,14,70,-9,host.terrain]);
+});
+
 // Verify the owner boundary before any privileged queries are possible.
 test('only the owner reads a current OP location, and a stale map disappears',async()=>{
   // A single observation time ties the snapshot to its heartbeat.
   const now=new Date().toISOString();
   // This marker must be visible only for the fresh owner request.
-  const snapshot={hostPaired:true,players:[{name:'Operator',operator:true,x:9,y:54,z:-7}]};
+  const snapshot={hostPaired:true,players:[{name:'Host',host:true,operator:true,x:9,y:54,z:-7}]};
   // Provide just the two tables queried by the live reader.
   const db={from(table){
     // Simulate the latest map and its matching player count.

@@ -18,7 +18,7 @@ WorldPairing.configFor reads the world's marker and combines it with the real sa
 
 pairing.js submits the short code to /pairings using the signed-in account. world-pairing.ts verifies the time and records a pending claim for that owner. The connector polls /pairings/finish with its proof. The database matches the two requests. After confirmation the connector replaces the temporary pairing fields with the server ID and agent key. The database holds a key digest. Later starts read the saved properties. A pending response means the other side has yet to complete its step.
 
-Install connector 2.4.0 in the host profile, replacing the older IGSO JAR. Restart Minecraft and open the same world. On LAN, copy the code from host chat. On a dedicated server, read pairing-code from host-upgrade.properties or igso.properties in the world’s config directory. Open Settings → Pair this world for your existing server. Keep the other configuration values private. If someone else owns the old dashboard connection, create a new connection on the host's own account. Earlier dedicated connectors could issue codes to OPs. To protect old connections, OP locations stay off until the host completes the new pairing flow. The same restriction applies to manually supplied keys. Share only the short code with your own dashboard and keep the config private.
+Install connector 2.4.1 in the host profile, replacing the older IGSO JAR. Restart Minecraft and open the same world. On LAN, copy the code from host chat. On a dedicated server, read pairing-code from host-upgrade.properties or igso.properties in the world’s config directory. Open Settings → Pair this world for your existing server. Keep the other configuration values private. If someone else owns the old dashboard connection, create a new connection on the host's own account. Earlier dedicated connectors could issue codes to OPs. To protect old connections, OP locations stay off until the host completes the new pairing flow. The same restriction applies to manually supplied keys. Share only the short code with your own dashboard and keep the config private.
 
 ## 4. Trace one second of gameplay
 
@@ -30,7 +30,7 @@ The optional collector.py accepts local authenticated requests, saves aggregate 
 
 ## 5. Explain exactly who sees an OP
 
-PlayerMap.snapshot runs on the logical server. It omits the integrated host, checks operator status for each remaining player and skips operators on legacy links. A host-paired link may send an operator flag, coordinates, dimension and terrain. Up to 32 cards fit in a snapshot. getChunkNow only reads chunks already loaded. Five chunks per side cover 80 blocks. Four color samples across a chunk give a 20 by 20 pixel image. Unloaded terrain is marked separately. The marker accounts for negative coordinates through a positive modulo.
+PlayerMap.snapshot runs on the logical server. It checks each player’s host and operator status. A host-paired connection includes the integrated host and operators in the private owner view. A host-paired link may send an operator flag, coordinates, dimension and terrain. Up to 32 cards fit in a snapshot. getChunkNow only reads chunks already loaded. Five chunks per side cover 80 blocks. Four color samples across a chunk give a 20 by 20 pixel image. Unloaded terrain is marked separately. The marker accounts for negative coordinates through a positive modulo.
 
 monitoring.ts validates the map shape and accepts an operator flag only under the host-paired policy. igso_save_risk updates a single map row for the server. Both /dashboard and /servers/{id}/monitor select the signed-in owner's server. monitorView checks the viewer ID again before the privileged query. It requires a fresh heartbeat and a map timestamp matching that heartbeat. Stopping the game hides the map after three sampling intervals. The last snapshot can remain stored until replaced or the connection is deleted. Hiding it is a display rule.
 
@@ -70,7 +70,7 @@ Why separate the owner session from the agent key? The owner manages the workspa
 
 Why refresh every second if the model uses a five-second grid? The grid matches training. Its ending time moves forward with each fresh sample. This lets the dashboard update regularly while preserving the temporal spacing learned by the model.
 
-Why could the player count exceed the number of cards? The game counts the local host, the map excludes that host, legacy links omit operators, and the card limit is 32. A missing current snapshot can also temporarily hide cards.
+Why could the player count exceed the number of cards? The game counts all connected players. Legacy links omit the host and operators, and each snapshot carries up to 32 cards. A missing current snapshot can also temporarily hide cards.
 
 What should I check if nothing connects? Verify the host profile, matching loader and game version, one installed connector JAR, a ticking world, the correct pairing code and the selected dashboard server. Check the source timestamp before diagnosing the model. A fresh overview with a collecting forecast means the connection works.
 

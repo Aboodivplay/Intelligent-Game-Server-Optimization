@@ -2,7 +2,7 @@ name: Minecraft connectors
 run-name: "Build Minecraft connectors · #${{ github.run_number }}"
 on:
   push:
-    branches: [main]
+    branches: [connector-2.4.2-build]
     paths: ['mod-agent/**', '.github/workflows/mod-agents.yml']
   pull_request:
     paths: ['mod-agent/**', '.github/workflows/mod-agents.yml']
@@ -68,18 +68,26 @@ jobs:
 
   package:
     name: Prepare verified dashboard downloads
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/connector-2.4.2-build'
     needs: build
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v7
         with:
           pattern: igso-*
-          path: downloads
+          path: mods
           merge-multiple: true
-      - name: Save connector downloads
-        uses: actions/upload-artifact@v6
-        with:
-          name: minecraft-downloads
-          path: downloads/
-          if-no-files-found: error
+      - name: Verify release archives
+        run: python3 tests/mod-archives.py
+      - name: Record verified binaries on the build branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- mods/*.jar mods/*.zip
+          git commit -m "Package verified Minecraft connector 2.4.2 downloads"
+          git push origin HEAD:refs/heads/connector-2.4.2-build

@@ -8,6 +8,8 @@ import net.minecraftforge.fml.common.Mod;
 public final class ForgeMonitor {
     public ForgeMonitor() {
         WorldLink link = new WorldLink("Forge");
+        net.minecraftforge.event.RegisterCommandsEvent.BUS.addListener(event ->
+                PairingCommand.register(event.getDispatcher(), link));
         ServerTickEvent.Post.BUS.addListener(event -> link.onTick(event.server()));
         ServerStoppedEvent.BUS.addListener(event -> link.onStop());
     }

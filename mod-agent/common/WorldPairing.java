@@ -75,19 +75,39 @@ final class WorldPairing implements AutoCloseable {
         return server.getPlayerList().isOp(player.getGameProfile());
     }
 
+    static long waitSeconds(Path file, long now) throws IOException {
+        if (!Files.exists(file)) return 0;
+        long last = Long.parseLong(read(file).getProperty("pairing-command-at", "0"));
+        long elapsed = Math.max(0L, now - last);
+        return elapsed >= 60000L ? 0L : (60000L - elapsed + 999L) / 1000L;
+    }
+
+    private static Properties newProof(int seconds) {
+        byte[] random = new byte[32];
+        new SecureRandom().nextBytes(random);
+        Properties values = new Properties();
+        values.setProperty("pairing-secret", HexFormat.of().formatHex(random));
+        values.setProperty("pairing-issued", Long.toString(minute()));
+        values.setProperty("pairing-access", "host-v1");
+        values.setProperty("interval-seconds", Integer.toString(seconds));
+        String base = System.getProperty("igso.api.url", API).replaceFirst("/+$", "");
+        values.setProperty("endpoint", LinkSettings.endpoint(base + "/telemetry").toString());
+        return values;
+    }
+
+    static WorldPairing renew(Path file, int seconds) throws IOException {
+        Properties values = newProof(seconds);
+        values.setProperty("pairing-command-at", Long.toString(System.currentTimeMillis()));
+        write(file, values, true);
+        return new WorldPairing(file, values);
+    }
+
+    boolean hasRequest() { return request != null; }
+
     static WorldPairing load(Path file) throws IOException {
         if (!Files.exists(file)) {
             Files.createDirectories(file.getParent());
-            byte[] random = new byte[32];
-            new SecureRandom().nextBytes(random);
-            Properties values = new Properties();
-            values.setProperty("pairing-secret", HexFormat.of().formatHex(random));
-            values.setProperty("pairing-issued", Long.toString(minute()));
-            // Fresh configurations only issue codes to the host.
-            values.setProperty("pairing-access", "host-v1");
-            values.setProperty("interval-seconds", "1");
-            String base = System.getProperty("igso.api.url", API).replaceFirst("/+$", "");
-            values.setProperty("endpoint", LinkSettings.endpoint(base + "/telemetry").toString());
+            Properties values = newProof(1);
             try { write(file, values, false); } catch (FileAlreadyExistsException raced) { /* Use the existing file. */ }
         }
         Properties values = read(file);
@@ -143,7 +163,7 @@ final class WorldPairing implements AutoCloseable {
     }
 
     // This method runs only on the game thread. HTTP runs on the private worker.
-    boolean tick(MinecraftServer server, String loader) throws IOException {
+    boolean tick(MinecraftServer server, String loader, boolean allowPoll) throws IOException {
         long now = System.nanoTime();
         if (nextCheck != 0 && now - nextCheck < 0) return false;
         nextCheck = now + TimeUnit.SECONDS.toNanos(1);
@@ -204,7 +224,7 @@ final class WorldPairing implements AutoCloseable {
                         .append(ComponentUtils.copyOnClickText(displayCode())));
             }
         }
-        if (request == null && (nextPoll == 0 || now - nextPoll >= 0)) {
+        if (allowPoll && request == null && (nextPoll == 0 || now - nextPoll >= 0)) {
             long codeMinute = issued;
             request = worker.submit(() -> poll(loader, codeMinute));
             nextPoll = now + TimeUnit.SECONDS.toNanos(5);

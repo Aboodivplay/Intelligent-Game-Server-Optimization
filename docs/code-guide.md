@@ -1,5 +1,7 @@
 # How IGSO works
 
+Use /igso code in the LAN host’s Minecraft chat to generate a fresh pairing code. On a dedicated server, run igso code at the local console and read pairing-code from the private file it names. Wait 60 seconds between requests. Use the latest code within its ten-minute window. An existing connection keeps sending readings while you pair.
+
 ## 1. Start with one world
 
 A Minecraft world runs on the host computer. Its Forge or Fabric connector reads measurements after the server ticks. A background sender delivers those measurements to the hosted API. The API authenticates the world, stores the reading, calculates a forecast when enough readings exist, and saves the result. A signed-in owner opens the dashboard to read it. Closing the browser leaves the connector and the scoring path running.
@@ -18,7 +20,7 @@ WorldPairing.configFor reads the world's marker and combines it with the real sa
 
 pairing.js submits the short code to /pairings using the signed-in account. world-pairing.ts verifies the time and records a pending claim for that owner. The connector polls /pairings/finish with its proof. The database matches the two requests. After confirmation the connector replaces the temporary pairing fields with the server ID and agent key. The database holds a key digest. Later starts read the saved properties. A pending response means the other side has yet to complete its step.
 
-Install connector 2.4.1 in the host profile, replacing the older IGSO JAR. Restart Minecraft and open the same world. On LAN, copy the code from host chat. On a dedicated server, read pairing-code from host-upgrade.properties or igso.properties in the world’s config directory. Open Settings → Pair this world for your existing server. Keep the other configuration values private. If someone else owns the old dashboard connection, create a new connection on the host's own account. Earlier dedicated connectors could issue codes to OPs. To protect old connections, OP locations stay off until the host completes the new pairing flow. The same restriction applies to manually supplied keys. Share only the short code with your own dashboard and keep the config private.
+Install connector 2.4.2 in the host profile, replacing the older IGSO JAR. Restart Minecraft and open the same world. On LAN, copy the code from host chat. On a dedicated server, read pairing-code from host-upgrade.properties or igso.properties in the world’s config directory. Open Settings → Pair this world for your existing server. Keep the other configuration values private. If someone else owns the old dashboard connection, create a new connection on the host's own account. Earlier dedicated connectors could issue codes to OPs. To protect old connections, OP locations stay off until the host completes the new pairing flow. The same restriction applies to manually supplied keys. Share only the short code with your own dashboard and keep the config private.
 
 ## 4. Trace one second of gameplay
 

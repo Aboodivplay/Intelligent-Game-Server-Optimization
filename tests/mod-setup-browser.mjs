@@ -23,8 +23,8 @@ try {
         continue;
       }
       const stem = 'mods/igso-'+loader.toLowerCase()+'-'+version;
-      assert.equal(await jar.getAttribute('href'),stem+'.jar?v=2.4.0');
-      assert.equal(await publicPage.getByRole('link',{name:'Download ZIP',exact:true}).getAttribute('href'),stem+'.zip?v=2.4.0');
+      assert.equal(await jar.getAttribute('href'),stem+'.jar?v=2.4.1');
+      assert.equal(await publicPage.getByRole('link',{name:'Download ZIP',exact:true}).getAttribute('href'),stem+'.zip?v=2.4.1');
     }
   }
   const saved = publicPage.waitForEvent('download');
@@ -99,7 +99,7 @@ try {
           prediction:{state:'ready',threshold:.8,score:.827,elevated:true,horizonMinutes:5,modelVersion:'igso-lstm-5m-v1',observedAt:new Date().toISOString()},
           emailEnabled:true,emailConfigured:false,playerCount:2,
           // Move the capture time into the past when checking expiry.
-          observedAt:new Date(Date.now() - (stale ? 60000 : 0)).toISOString(),playerMap:{hostPaired:true,addons:{xaerominimap:version==='1.20.1'?'24.1.0':'26.6.2'},players:[{operator:true,name:'Guest',x:-13,y:64,z:32,dimension:'minecraft:overworld',heights:Array(25).fill(64),terrain:'375'.repeat(400)}]},
+          observedAt:new Date(Date.now() - (stale ? 60000 : 0)).toISOString(),playerMap:{hostPaired:true,addons:{xaerominimap:version==='1.20.1'?'24.1.0':'26.6.2'},players:[{host:true,operator:false,name:'WorldHost',x:11,y:70,z:22,dimension:'minecraft:overworld',heights:Array(25).fill(70),terrain:'29a'.repeat(400)},{operator:true,name:'Guest',x:-13,y:64,z:32,dimension:'minecraft:overworld',heights:Array(25).fill(64),terrain:'375'.repeat(400)}]},
           crashes:[{time:new Date().toISOString(),log:{category:'ticking_entity',exceptions:['java.lang.IllegalArgumentException'],frames:['example.Mod.tick']},samples:80,scored:20,warnings:0,lastScore:.32,lastThreshold:.8}]
         }});
         if (path === '/api/servers' && req.method() === 'POST') {
@@ -136,7 +136,7 @@ try {
       await modal.waitFor({state:'hidden'});
       if (version === '1.21.4') {
         await page.getByRole('heading',{name:loader+' '+version+' monitoring'}).waitFor();
-        assert.equal(await page.getByRole('link',{name:'Download JAR',exact:true}).getAttribute('href'),'mods/igso-'+loader.toLowerCase()+'-'+version+'.jar?v=2.4.0');
+        assert.equal(await page.getByRole('link',{name:'Download JAR',exact:true}).getAttribute('href'),'mods/igso-'+loader.toLowerCase()+'-'+version+'.jar?v=2.4.1');
         await page.getByRole('button',{name:'Settings',exact:true}).click();
         await page.getByLabel('Minecraft version').selectOption('26.1.2');
         await page.getByRole('button',{name:'Save policy'}).click();
@@ -153,7 +153,7 @@ try {
       await page.getByRole('heading',{name:loader+' '+version+' monitoring'}).waitFor();
       const filename='igso-'+loader.toLowerCase()+'-'+version+'.jar';
       const jar=page.getByRole('link',{name:'Download JAR',exact:true});
-      assert.equal(await jar.getAttribute('href'),'mods/'+filename+'?v=2.4.0');
+      assert.equal(await jar.getAttribute('href'),'mods/'+filename+'?v=2.4.1');
       const collector=page.getByRole('link',{name:'Download SQLite collector'});
       assert.equal(await collector.getAttribute('href'),'collector.zip');
       if (version === '1.20.1') {
@@ -181,9 +181,11 @@ try {
       await page.getByRole('button',{name:'Live players',exact:true}).click();
       // Wait for the private operator card to arrive on the first live poll.
       await page.getByRole('heading',{name:'Guest · OP',exact:true}).waitFor();
+      await page.getByRole('heading',{name:'WorldHost · Host',exact:true}).waitFor();
+      assert.match(await page.locator('#live-player-map').innerText(),/X 11 · Y 70 · Z 22/);
       assert.match(await page.locator('#live-player-map').innerText(),/X -13 · Y 64 · Z 32/);
       assert.match(await page.locator('#live-player-map').innerText(),version==='1.20.1'?/24\.1\.0/:/26\.6\.2/);
-      const rgba=await page.locator('.igso-chunks canvas').evaluate(c=>Array.from(c.getContext('2d').getImageData(10,10,1,1).data));
+      const rgba=await page.locator('#live-player-map article').filter({hasText:'Guest'}).locator('canvas').evaluate(c=>Array.from(c.getContext('2d').getImageData(10,10,1,1).data));
       assert.deepEqual(rgba,[51,119,85,255]);
       // Simulate a delayed response that still contains old coordinates.
       stale = true;

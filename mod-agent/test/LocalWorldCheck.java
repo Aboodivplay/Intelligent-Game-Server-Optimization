@@ -112,7 +112,12 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                 if(card.get()==null)throw new AssertionError("Missing terrain or XYZ in map card");
                 if(legacy.get()==null || Files.exists(legacy.get().resolveSibling("host-upgrade.properties")))throw new AssertionError("Legacy pairing did not finish");
                 Properties saved = new Properties();
-                if (row.getAsJsonObject("playerMap").getAsJsonArray("players").size()!=0) throw new AssertionError("Host location leaked");
+                var visiblePlayers = row.getAsJsonObject("playerMap").getAsJsonArray("players");
+                if (visiblePlayers.size()!=1) throw new AssertionError("Expected the paired host card");
+                var ownerCard = visiblePlayers.get(0).getAsJsonObject();
+                if (!ownerCard.get("host").getAsBoolean() || !ownerCard.has("terrain")
+                        || !ownerCard.has("x") || !ownerCard.has("y") || !ownerCard.has("z"))
+                    throw new AssertionError("Owner card is missing coordinates or terrain");
                 try (var configs = Files.walk(Path.of("config","igso-worlds"))) {
                     Path paired = configs.filter(p -> p.getFileName().toString().equals("igso.properties")).findFirst().orElseThrow();
                     try (var in = Files.newBufferedReader(paired)) { saved.load(in); }
@@ -140,7 +145,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                 || !"example:creature".equals(diagnostic.get("entityType").getAsString())
                 || !"example.mob.tick".equals(diagnostic.getAsJsonArray("frames").get(0).getAsString()))
                 throw new AssertionError("Missing sanitized crash evidence");
-            System.out.println("IGSO: one-second samples, host position excluded, authenticated crash excerpt received.");
+            System.out.println("IGSO: one-second samples, paired host position visible, authenticated crash excerpt received.");
         } finally {
             System.clearProperty("igso.api.url");
             receiver.stop(0);

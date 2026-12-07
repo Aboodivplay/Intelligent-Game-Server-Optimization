@@ -50,7 +50,7 @@ final class PlayerMap {
     }
 
     // Build one private snapshot for this world using the access mode of its saved pairing.
-    static JsonObject snapshot(MinecraftServer server, boolean hostPaired) {
+    static JsonObject snapshot(MinecraftServer server, boolean hostPaired, long sequence) {
         JsonObject map = new JsonObject(), addons = new JsonObject();
         JsonArray players = new JsonArray();
         for (String id : new String[]{"xaerominimap","xaeroworldmap","journeymap"}) {
@@ -58,16 +58,38 @@ final class PlayerMap {
             try { version=MapAddons.version(id); } catch (LinkageError | RuntimeException unavailable) { continue; }
             if (!version.isEmpty()) addons.addProperty(id,version);
         }
+        ServerPlayer localHost = null;
+        java.util.Map<ServerPlayer,ServerLevel> levels = new java.util.HashMap<>();
+        java.util.List<ServerPlayer> guests = new java.util.ArrayList<>();
         for (ServerLevel level : server.getAllLevels()) {
             for (ServerPlayer player : level.players()) {
-                // Never transmit the integrated host's own position, even with cheats enabled.
-                if (players.size() >= 32 || WorldPairing.isHost(server, player)) continue;
-                // Refresh operator status on every tick that produces a sample.
-                boolean operator = WorldPairing.isOperator(server, player);
-                // Older or manually configured connections have no proof of host pairing.
-                if (operator && !hostPaired) continue;
-                players.add(card(level,player,operator));
+                if (WorldPairing.isHost(server, player)) {
+                    if (hostPaired) {
+                        localHost = player;
+                        levels.put(player, level);
+                    }
+                } else if (hostPaired || !WorldPairing.isOperator(server, player)) {
+                    guests.add(player);
+                    levels.put(player, level);
+                }
             }
+        }
+        // Keep each packet bounded. Show the paired LAN host on every page and rotate the guests.
+        int seats = localHost == null ? 32 : 31;
+        int pages = Math.max(1, (guests.size() + seats - 1) / seats);
+        int page = (int) Math.floorMod(sequence, (long) pages);
+        map.addProperty("page", page + 1);
+        map.addProperty("pages", pages);
+        if (localHost != null) {
+            JsonObject hostCard = card(levels.get(localHost), localHost, WorldPairing.isOperator(server, localHost));
+            hostCard.addProperty("host", true);
+            players.add(hostCard);
+        }
+        if (pages > 1) guests.sort(java.util.Comparator.comparing(ServerPlayer::getUUID));
+        int start = page * seats;
+        for (int index = start; index < Math.min(start + seats, guests.size()); index++) {
+            ServerPlayer guest = guests.get(index);
+            players.add(card(levels.get(guest), guest, WorldPairing.isOperator(server, guest)));
         }
         // Explain to a legacy owner why the operator cards are still hidden.
         map.addProperty("hostPaired", hostPaired);

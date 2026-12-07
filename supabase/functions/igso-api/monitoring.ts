@@ -15,6 +15,7 @@ export function privateMap(value:any) {
   const hostPaired = value.hostPaired === true;
   // Check the role before accepting coordinates from a host-paired connector.
   const players = value.players.filter((p:any) => p &&
+    (p.host !== true || hostPaired) &&
     // A missing role is valid only for a legacy map, which contains regular players.
     (p.operator === false || (hostPaired ? p.operator === true : p.operator === undefined)) &&
     // Minecraft names are short identifiers that can be displayed on cards.
@@ -23,7 +24,7 @@ export function privateMap(value:any) {
     typeof p.dimension==='string' && /^[a-z0-9_.-]+:[a-z0-9_./-]{1,100}$/.test(p.dimension) &&
     Array.isArray(p.heights) && p.heights.length===25 && p.heights.every((h:any)=>h===null || Number.isInteger(h)&&Math.abs(h)<=32768))
     // Copy only display fields and normalize the operator badge to a boolean.
-    .map(({name,x,y,z,dimension,heights,terrain,operator}:any)=>({name,x,y,z,dimension,heights,operator:operator === true,
+    .map(({name,x,y,z,dimension,heights,terrain,operator,host}:any)=>({name,x,y,z,dimension,heights,operator:operator === true,host:hostPaired && host === true,
       terrain:typeof terrain==='string' && /^(?:[0-9a-f]{3}|---){400}$/.test(terrain) ? terrain : undefined}));
   const addons:Record<string,string> = {};
   for (const id of ['xaerominimap','xaeroworldmap','journeymap']) {
@@ -31,7 +32,9 @@ export function privateMap(value:any) {
     if (typeof version==='string' && /^[a-z0-9+._-]{1,64}$/i.test(version)) addons[id]=version;
   }
   // This flag explains restricted visibility. It never authorizes a dashboard reader.
-  return {players,addons,hostPaired};
+  const pages=Number.isSafeInteger(value.pages) && value.pages>0 ? value.pages : 1;
+  const page=Number.isSafeInteger(value.page) && value.page>=1 && value.page<=pages ? value.page : 1;
+  return {players,addons,hostPaired,page,pages};
 }
 
 export async function recordCrash(db:any,s:any,body:any) {

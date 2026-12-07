@@ -10,7 +10,7 @@ function sectionChoices(selected = ['overview']) {
 
 export function invitePanel() {
   return `<section class="panel panel-pad"><h2>Player invitations and roles</h2>
-    <p>You administer this server. Invite observers by their verified account email and choose what they can read.</p>
+    <p>Dashboard role: owner. Your private map includes your character and operators. Invite observers by their verified account email and choose what they can read.</p>
     <button class="button" id="manage-invites" type="button">Manage player access</button></section>`;
 }
 
@@ -71,7 +71,7 @@ function sharedView(view) {
   const metrics = values.filter(([,value])=>value!=null).map(([label,value,unit]) =>
     `<div><dt>${label}</dt><dd>${safe(value)}${unit}</dd></div>`).join('');
   const history = view.telemetry.slice().reverse().map(row => `<tr><td>${safe(new Date(row.timestamp).toLocaleString())}</td><td>${safe(row.cpu)}%</td><td>${safe(row.memory)}%</td><td>${safe(row.tps)}</td><td>${safe(row.mspt ?? '—')}</td></tr>`).join('');
-  return `<h2>${safe(view.name)}</h2><p>Read-only observer · ${view.online ? 'Online' : 'Offline'}</p>
+  return `<h2>${safe(view.name)}</h2><p>Read-only observer · Private player locations are visible only to the owner · ${view.online ? 'Online' : 'Offline'}</p>
     ${view.scopes.includes('overview') ? `<h3>Overview</h3>${sample ? `<p>Last sample · ${safe(new Date(sample.timestamp).toLocaleString())}</p><dl class="definition-list">${metrics}</dl>` : '<p>No samples received.</p>'}` : ''}
     ${view.scopes.includes('history') ? `<h3>Telemetry history</h3><div class="table-scroll"><table><thead><tr><th>Time</th><th>CPU</th><th>Heap</th><th>TPS</th><th>MSPT</th></tr></thead><tbody>${history || '<tr><td colspan="5">No samples received.</td></tr>'}</tbody></table></div>` : ''}
     ${view.scopes.includes('players') ? `<h3>Online players</h3><p>${Number.isInteger(view.playerCount) ? safe(String(view.playerCount)) : 'Waiting for a current reading.'}</p>` : ''}`;

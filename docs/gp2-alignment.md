@@ -18,7 +18,7 @@ This guide follows the 18 functional requirements in Full Documentation GP2 Revi
 | FR12 | Set interval, bounds, cooldown and automatic mode under Remediation. | Backend checks ranges. Runtime interval updates require connector 2.4 and a direct dashboard connection. |
 | FR13 | Export telemetry, forecasts, alerts or intervention records with server IDs and times as JSON or CSV. | Owner route pages by record ID. Large exports use multiple downloads. Training exports have separate labels. |
 | FR14 | Propose, approve, reject or pause. Review a separate restoration. | SQL checks override cancellation before dispatch. An already sent request can finish. |
-| FR15 | Pair using a short-lived host code, then use a revocable per-world credential. | Integrated world test covers automatic configuration and excludes host position. Older connections can pair again. |
+| FR15 | Pair using a short-lived host code, then use a revocable per-world credential. | Integrated world test covers automatic configuration and checks the paired host’s coordinates and terrain. Older connections can pair again. |
 | FR16 | Bound retries and queue size, count sampling gaps, suppress stale scores and block stale decisions. | Delivery and SQLite outage tests. Agent queue holds 120 samples in memory. The SQLite collector offers durable storage but does not relay controls. |
 | FR17 | Reduce distance by one chunk and restore its recorded value on the same launch. | Forge 1.20.1 dedicated only. SQL, Java and Forge tests cover separate parts. Full hosted round trip on a dedicated server is open. |
 | FR18 | Practice in a clearly labeled, isolated simulation. | demo.html has no account client. Browser policy blocks network connections. Example values and decisions remain local. |

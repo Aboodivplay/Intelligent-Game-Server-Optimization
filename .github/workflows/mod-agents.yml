@@ -24,6 +24,7 @@ jobs:
           import json
           targets = json.load(open("mod-agent/targets.json"))
           rows = [{"loader": loader, "game": game, "jdk": 25 if loader == "fabric" else cfg["java"]} for game,cfg in targets.items() for loader in ("forge","fabric") if loader == "fabric" or cfg["forge"]]
+          rows.sort(key=lambda row: (row["game"] != "26.3", row["loader"] != "fabric"))
           print("matrix=" + json.dumps({"include": rows}))
           PY
 

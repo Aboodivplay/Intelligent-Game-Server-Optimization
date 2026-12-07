@@ -52,7 +52,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
         var commandResult = new java.util.concurrent.CompletableFuture<Integer>();
         var command = new java.util.concurrent.atomic.AtomicBoolean();
         var allowFinish = new java.util.concurrent.atomic.AtomicBoolean(true);
-        AtomicReference<java.util.concurrent.CompletableFuture<Integer>> reply = new AtomicReference<>(commandResult);
+        AtomicReference<java.util.concurrent.CompletableFuture<Integer>> commandReply = new AtomicReference<>(commandResult);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (!command.getAndSet(false)) return;
             try {
@@ -64,8 +64,8 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                         node.canUse(source.withSource(net.minecraft.commands.CommandSource.NULL))) {
                     throw new AssertionError("Invalid command visibility for host or substituted output");
                 }
-                reply.get().complete(dispatcher.execute("igso code", source));
-            } catch (Throwable failure) { reply.get().completeExceptionally(failure); }
+                commandReply.get().complete(dispatcher.execute("igso code", source));
+            } catch (Throwable failure) { commandReply.get().completeExceptionally(failure); }
         });
         AtomicReference<JsonObject> card=new AtomicReference<>();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server->{
@@ -164,7 +164,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                         || WorldPairing.waitSeconds(pending,start+60000)!=0)
                     throw new AssertionError("Incorrect regeneration boundary");
                 var blocked = new java.util.concurrent.CompletableFuture<Integer>();
-                reply.set(blocked);
+                commandReply.set(blocked);
                 command.set(true);
                 observed.set(null);
                 limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);

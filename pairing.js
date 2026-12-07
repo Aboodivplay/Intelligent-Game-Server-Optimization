@@ -49,9 +49,13 @@ export function pairWorld({ server, showModal, manual, connected }) {
         if (state.state === 'expired') break;
       }
       // Both chat and the dedicated config receive replacement codes after expiry.
-      if (visible()) status.textContent = 'Code expired. Copy the latest code from the host.';
+      if (visible()) status.textContent = 'Code expired. Copy the latest code from the host, or use /igso code with connector 2.4.2.';
     } catch (error) {
-      if (visible()) status.textContent = error.message;
+      if (visible()) {
+        status.textContent = error.status === 409
+          ? 'This code is unavailable or was already claimed. Check your server list. To pair again, use /igso code with connector 2.4.2 and paste the new code here.'
+          : error.message;
+      }
     } finally { button.disabled = false; }
   };
 }

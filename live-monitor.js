@@ -46,7 +46,7 @@ export function playersPanel(map,server,count) {
     return '<article><h3>'+safe(p.name)+badge+'</h3><p>X '+p.x+' · Y '+p.y+' · Z '+p.z+' · '+safe(p.dimension)+'</p><div class="igso-chunks" role="img" aria-label="Five by five chunk map, north at the top">'+cells+'<i style="left:'+x+'%;top:'+z+'%"></i></div>'+wp+'</article>';
   }).join('');
   // Explain the pairing policy even when there are no visible players.
-  return '<section class="panel panel-pad"><h2>Live player map</h2><p>'+(Number.isInteger(count)?count+' online. ':'')+privacy+'</p>'+(names.length?'<p>Installed on this host · '+names.join(' · ')+'</p>':'')+(cards?'<p>North is up. Each map covers 80 × 80 blocks. Dark gray marks unloaded chunks.</p><div class="player-maps">'+cards+'</div>':'<p>'+(Array.isArray(map?.players)?'No visible players.':'Waiting for a current map from a linked connector.')+'</p>')+'</section>';
+  return '<section class="panel panel-pad"><h2>Live player map</h2><p>'+(Number.isInteger(count)?count+' online. ':'')+privacy+(map?.pages>1?' Showing group '+Number(map.page)+' of '+Number(map.pages)+'. Groups rotate with each new sample.':'')+'</p>'+(names.length?'<p>Installed on this host · '+names.join(' · ')+'</p>':'')+(cards?'<p>North is up. Each map covers 80 × 80 blocks. Dark gray marks unloaded chunks.</p><div class="player-maps">'+cards+'</div>':'<p>'+(Array.isArray(map?.players)?'No visible players.':'Waiting for a current map from a linked connector.')+'</p>')+'</section>';
 }
 
 export function drawTerrain(root) {

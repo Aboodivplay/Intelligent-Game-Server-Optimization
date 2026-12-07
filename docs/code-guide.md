@@ -30,7 +30,7 @@ The optional collector.py accepts local authenticated requests, saves aggregate 
 
 ## 5. Explain exactly who sees an OP
 
-PlayerMap.snapshot runs on the logical server. It checks each player’s host and operator status. A host-paired connection includes the integrated host and operators in the private owner view. A host-paired link may send an operator flag, coordinates, dimension and terrain. Up to 32 cards fit in a snapshot. getChunkNow only reads chunks already loaded. Five chunks per side cover 80 blocks. Four color samples across a chunk give a 20 by 20 pixel image. Unloaded terrain is marked separately. The marker accounts for negative coordinates through a positive modulo.
+PlayerMap.snapshot runs on the logical server. It checks each player’s host and operator status. A host-paired connection includes the integrated host and operators in the private owner view. A host-paired link may send an operator flag, coordinates, dimension and terrain. Each sample carries up to 32 cards. Larger rosters rotate through groups in UUID order. The LAN host has a place on every page of a paired connection. getChunkNow only reads chunks already loaded. Five chunks per side cover 80 blocks. Four color samples across a chunk give a 20 by 20 pixel image. Unloaded terrain is marked separately. The marker accounts for negative coordinates through a positive modulo.
 
 monitoring.ts validates the map shape and accepts an operator flag only under the host-paired policy. igso_save_risk updates a single map row for the server. Both /dashboard and /servers/{id}/monitor select the signed-in owner's server. monitorView checks the viewer ID again before the privileged query. It requires a fresh heartbeat and a map timestamp matching that heartbeat. Stopping the game hides the map after three sampling intervals. The last snapshot can remain stored until replaced or the connection is deleted. Hiding it is a display rule.
 
@@ -70,7 +70,7 @@ Why separate the owner session from the agent key? The owner manages the workspa
 
 Why refresh every second if the model uses a five-second grid? The grid matches training. Its ending time moves forward with each fresh sample. This lets the dashboard update regularly while preserving the temporal spacing learned by the model.
 
-Why could the player count exceed the number of cards? The game counts all connected players. Legacy links omit the host and operators, and each snapshot carries up to 32 cards. A missing current snapshot can also temporarily hide cards.
+Why could the player count exceed the number of cards? The game counts all connected players. Legacy links omit the host and operators, and larger rosters rotate through groups of up to 32 cards. A missing current snapshot can also temporarily hide cards.
 
 What should I check if nothing connects? Verify the host profile, matching loader and game version, one installed connector JAR, a ticking world, the correct pairing code and the selected dashboard server. Check the source timestamp before diagnosing the model. A fresh overview with a collecting forecast means the connection works.
 

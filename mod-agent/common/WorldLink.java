@@ -24,6 +24,7 @@ final class WorldLink {
     private boolean opened;
     private long previous;
     private int ticks;
+    private long mapSequence;
     private DistanceControl control;
 
     WorldLink(String loader) {
@@ -131,7 +132,7 @@ final class WorldLink {
             sample.addProperty("players", server.getPlayerCount());
             sample.addProperty("entities", WorldMetrics.entities(server));
             // Legacy links keep sending regular readings while OP locations require host pairing.
-            try { sample.add("playerMap", PlayerMap.snapshot(server, settings.hostPaired)); }
+            try { sample.add("playerMap", PlayerMap.snapshot(server, settings.hostPaired, mapSequence++)); }
             catch (RuntimeException | LinkageError mapUnavailable) {
                 // A third-party block may fail to provide a map color. Keep the measurements flowing.
             }
@@ -157,6 +158,7 @@ final class WorldLink {
         settings = null;
         cpu = null;
         opened = false;
+        mapSequence = 0;
         ticks = 0;
     }
 }

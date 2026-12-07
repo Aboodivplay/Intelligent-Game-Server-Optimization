@@ -32,7 +32,9 @@ export function privateMap(value:any) {
     if (typeof version==='string' && /^[a-z0-9+._-]{1,64}$/i.test(version)) addons[id]=version;
   }
   // This flag explains restricted visibility. It never authorizes a dashboard reader.
-  return {players,addons,hostPaired};
+  const pages=Number.isSafeInteger(value.pages) && value.pages>0 ? value.pages : 1;
+  const page=Number.isSafeInteger(value.page) && value.page>=1 && value.page<=pages ? value.page : 1;
+  return {players,addons,hostPaired,page,pages};
 }
 
 export async function recordCrash(db:any,s:any,body:any) {

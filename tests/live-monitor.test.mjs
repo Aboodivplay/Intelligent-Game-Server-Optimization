@@ -1,3 +1,4 @@
+import { hasHeartbeat, hasCurrentMap } from '../supabase/functions/igso-api/heartbeat.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -79,7 +80,7 @@ test('a host card survives only a host-paired snapshot',()=>{
 // Verify the owner boundary before any privileged queries are possible.
 test('only the owner reads a current OP location, and a stale map disappears',async()=>{
   // A single observation time ties the snapshot to its heartbeat.
-  const now=new Date().toISOString();
+  let now=new Date().toISOString();
   // This marker must be visible only for the fresh owner request.
   const snapshot={hostPaired:true,players:[{name:'Host',host:true,operator:true,x:9,y:54,z:-7}]};
   // Provide just the two tables queried by the live reader.
@@ -100,6 +101,21 @@ test('only the owner reads a current OP location, and a stale map disappears',as
   }
   // Check that the expected owner receives the actual snapshot.
   assert.deepEqual((await monitorView(db,online,'owner',false)).playerMap,snapshot);
+  now=new Date(Date.now()-6000).toISOString();
+  assert.deepEqual((await monitorView(db,{...online,last_seen:now},'owner',false)).playerMap,snapshot);
+  now=new Date(Date.now()-16000).toISOString();
+  assert.equal((await monitorView(db,{...online,last_seen:now},'owner',false)).playerMap,null);
   // A stopped server must not expose its last known coordinates.
   assert.equal((await monitorView(db,{...online,last_seen:null},'owner',false)).playerMap,null);
+});
+
+test('heartbeat and map deadlines handle clock skew, missing readings and slow connectors',()=>{
+  const now=Date.UTC(2026,11,8);
+  const at=age=>new Date(now-age).toISOString();
+  assert.equal(hasHeartbeat(at(6000),1,now),true);
+  assert.equal(hasHeartbeat(at(15000),1,now),false);
+  assert.equal(hasHeartbeat(at(19000),10,now),true);
+  assert.equal(hasCurrentMap(at(15000),now),false);
+  assert.equal(hasCurrentMap(at(-5001),now),false);
+  assert.equal(hasCurrentMap(null,now),false);
 });

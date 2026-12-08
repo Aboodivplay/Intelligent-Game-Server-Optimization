@@ -83,6 +83,10 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
     controls = forge and game == "1.20.1"
     if controls:
         shutil.copyfile(source / "forge-1.20.1/ServerDistance.java", java / "ServerDistance.java")
+    # Older releases use the player entity itself as the command output.
+    if tuple(map(int, game.split("."))) < (1, 21, 2):
+        command = java / "PairingCommand.java"
+        command.write_text(command.read_text().replace("withSource(player.commandSource())", "withSource(player)"))
     # Minecraft 1.21.9 changed the operator list lookup from GameProfile to NameAndId.
     if tuple(map(int, game.split("."))) >= (1, 21, 9):
         pairing = java / "WorldPairing.java"
@@ -124,7 +128,7 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
         (resources / "META-INF/mods.toml").write_text(meta)
         # Some MDKs expand the project name in their default run configuration.
         with (root / "gradle.properties").open("a") as props:
-            props.write("\nmod_id=igso_monitor\nmod_name=IGSO Server Monitor\nmod_group_id=edu.petra.igso.mods\nmod_version=2.4.1\n")
+            props.write("\nmod_id=igso_monitor\nmod_name=IGSO Server Monitor\nmod_group_id=edu.petra.igso.mods\nmod_version=2.4.2\n")
     else:
         shutil.copyfile(source / "fabric/FabricMonitor.java", java / "FabricMonitor.java")
         meta = json.loads((source / "game-26.3/fabric.mod.json").read_text())
@@ -149,7 +153,7 @@ rootProject.name = 'igso-monitor'
         (root / "build.gradle").write_text(f"""
 plugins {{ id '{plugin}' version '1.19.4' }}
 group = 'edu.petra.igso'
-version = '2.4.1'
+version = '2.4.2'
 repositories {{ maven {{ url = 'https://maven-central.storage-download.googleapis.com/maven2' }} }}
 dependencies {{
     minecraft 'com.mojang:minecraft:{args.version}'

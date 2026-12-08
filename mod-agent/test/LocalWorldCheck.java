@@ -49,6 +49,24 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                 legacy.set(path);
             } catch(java.io.IOException e){throw new IllegalStateException(e);}
         });
+        var commandResult = new java.util.concurrent.CompletableFuture<Integer>();
+        var command = new java.util.concurrent.atomic.AtomicBoolean();
+        var allowFinish = new java.util.concurrent.atomic.AtomicBoolean(true);
+        AtomicReference<java.util.concurrent.CompletableFuture<Integer>> commandReply = new AtomicReference<>(commandResult);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (!command.getAndSet(false)) return;
+            try {
+                var host = server.getPlayerList().getPlayers().get(0);
+                var source = host.createCommandSourceStack();
+                var dispatcher = server.getCommands().getDispatcher();
+                var node = dispatcher.getRoot().getChild("igso");
+                if (node == null || !node.canUse(source) ||
+                        node.canUse(source.withSource(net.minecraft.commands.CommandSource.NULL))) {
+                    throw new AssertionError("Invalid command visibility for host or substituted output");
+                }
+                commandReply.get().complete(dispatcher.execute("igso code", source));
+            } catch (Throwable failure) { commandReply.get().completeExceptionally(failure); }
+        });
         AtomicReference<JsonObject> card=new AtomicReference<>();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server->{
             if(card.get()!=null)return;
@@ -67,7 +85,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                 String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 long minute = JsonParser.parseString(body).getAsJsonObject().get("minute").getAsLong();
                 String code = Long.toString(minute, 36) + digest("igso-pair-v1/" + minute + "/" + secret).substring(0,16);
-                if (shown.get() == null || !code.equalsIgnoreCase(shown.get().replace("-", ""))) {
+                if (!allowFinish.get() || shown.get() == null || !code.equalsIgnoreCase(shown.get().replace("-", ""))) {
                     exchange.sendResponseHeaders(202, -1);
                     return;
                 }
@@ -130,6 +148,35 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                         || !key.get().equals(saved.getProperty("agent-key"))) throw new AssertionError("Config was not linked");
                 System.out.println("IGSO world pairing: owner chat code, automatic config and authenticated player telemetry passed.");
                 if (row.get("intervalSeconds").getAsInt()!=1) throw new AssertionError("Unexpected cadence");
+                String oldCode = shown.get();
+                String oldKey = key.get();
+                allowFinish.set(false);
+                command.set(true);
+                long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+                while ((!commandResult.isDone() || oldCode.equals(shown.get())) && System.nanoTime() < limit) context.waitTick();
+                if (!commandResult.isDone() || commandResult.join()!=1 || oldCode.equals(shown.get()))
+                    throw new AssertionError("Host command did not issue a fresh code");
+                Path pending = legacy.get().resolveSibling("host-upgrade.properties");
+                Properties issued = new Properties();
+                try (var input = Files.newBufferedReader(pending)) { issued.load(input); }
+                long start = Long.parseLong(issued.getProperty("pairing-command-at"));
+                if (WorldPairing.waitSeconds(pending,start)!=60 || WorldPairing.waitSeconds(pending,start+59999)!=1
+                        || WorldPairing.waitSeconds(pending,start+60000)!=0)
+                    throw new AssertionError("Incorrect regeneration boundary");
+                var blocked = new java.util.concurrent.CompletableFuture<Integer>();
+                commandReply.set(blocked);
+                command.set(true);
+                observed.set(null);
+                limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+                while ((!blocked.isDone() || observed.get()==null) && System.nanoTime() < limit) context.waitTick();
+                if (!blocked.isDone() || blocked.join()!=0 || observed.get()==null || !oldKey.equals(key.get()))
+                    throw new AssertionError("Cooldown or existing telemetry interrupted");
+                allowFinish.set(true);
+                limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+                while ((oldKey.equals(key.get()) || Files.exists(pending)) && System.nanoTime() < limit) context.waitTick();
+                if (oldKey.equals(key.get()) || Files.exists(pending) || WorldPairing.waitSeconds(legacy.get(),System.currentTimeMillis())<=0)
+                    throw new AssertionError("Replacement pairing or saved cooldown failed");
+                System.out.println("IGSO: host-only /igso code, private chat, 60-second cooldown and live re-pairing passed.");
                 String clock = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss"));
                 Path reports = Files.createDirectories(Path.of("crash-reports"));
                 Files.writeString(reports.resolve("crash-"+clock+"-server.txt"),

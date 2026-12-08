@@ -1,3 +1,4 @@
+import { hasHeartbeat } from './heartbeat.js';
 import { modelValid } from './slowdown.js';
 import { saveReading, recordCrash, monitorView } from './monitoring.ts';
 import { worldPairing } from './world-pairing.ts';
@@ -80,7 +81,7 @@ function presentServer(server: any) {
   return {
     id: server.id, name: server.name, threshold: server.threshold, minecraftVersion: server.minecraft_version, loader: server.loader, intervalSeconds: server.sample_interval,
     riskEmail:server.risk_email, manualOverride: server.manual_override, lastSeen: server.last_seen,
-    online: !!server.last_seen && Date.now() - Date.parse(server.last_seen) < (server.sample_interval ? 3000 * server.sample_interval : 30000),
+    online: hasHeartbeat(server.last_seen, server.sample_interval || 10),
   };
 }
 

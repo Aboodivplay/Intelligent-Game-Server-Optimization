@@ -16,6 +16,7 @@ final class WorldLink {
     private final String loader;
     private WorldPairing pairing;
     private WorldPairing upgrade;
+    private boolean rotationPending;
     private Path upgradeFile, primary;
     private LinkSettings settings;
     private TelemetrySender sender;
@@ -35,6 +36,8 @@ final class WorldLink {
         opened = true;
         try {
             Path file = WorldPairing.configFor(server);
+            primary = file;
+            upgradeFile = file.resolveSibling("host-upgrade.properties");
             pairing = WorldPairing.load(file);
             if (pairing != null) return;
             settings = new LinkSettings(file);
@@ -45,15 +48,43 @@ final class WorldLink {
             previous = now;
             sender = new TelemetrySender(settings);
             // Keep telemetry active while the local host proves ownership of an older link.
-            if (!settings.hostPaired && WorldPairing.cloud(settings.endpoint)) {
-                primary=file;
-                upgradeFile=file.resolveSibling("host-upgrade.properties");
+            if (WorldPairing.cloud(settings.endpoint) && (!settings.hostPaired || java.nio.file.Files.exists(upgradeFile))) {
                 upgrade=WorldPairing.load(upgradeFile);
                 if (upgrade==null) finishUpgrade();
             }
         } catch (IOException | RuntimeException unavailable) {
             // Point the host to the folder used by per-world configurations.
             LOG.log(System.Logger.Level.WARNING, "IGSO could not start. Check config/igso-worlds/ and reopen the world.");
+        }
+    }
+
+    String requestCode(MinecraftServer server) throws IOException {
+        if (!opened) open(server, System.nanoTime());
+        if (pairing == null && (settings == null || !WorldPairing.cloud(settings.endpoint))) {
+            return "Use a direct IGSO dashboard connection for code pairing.";
+        }
+        if (rotationPending) return "IGSO is already preparing your new code.";
+        // The timestamp follows the world across restarts and successful re-pairing.
+        Path pendingFile = pairing != null || !java.nio.file.Files.exists(upgradeFile) ? primary : upgradeFile;
+        long seconds = WorldPairing.waitSeconds(pendingFile, System.currentTimeMillis());
+        if (seconds > 0) return "Wait " + seconds + " seconds before requesting another pairing code.";
+        rotationPending = true;
+        return null;
+    }
+
+    private void startRequestedPairing(MinecraftServer server) throws IOException {
+        WorldPairing current = pairing != null ? pairing : upgrade;
+        // Let a claim already in flight write its acknowledgement before changing the proof.
+        if (current != null && current.hasRequest()) return;
+        boolean initial = pairing != null;
+        Path target = initial ? primary : upgradeFile;
+        WorldPairing fresh = WorldPairing.renew(target, initial ? 1 : settings.seconds);
+        if (current != null) current.close();
+        if (initial) pairing = fresh;
+        else upgrade = fresh;
+        rotationPending = false;
+        if (server.isDedicatedServer()) {
+            LOG.log(System.Logger.Level.INFO, "IGSO: copy pairing-code from " + target.toAbsolutePath());
         }
     }
 
@@ -69,11 +100,20 @@ final class WorldLink {
             open(server, now);
             return;
         }
+        if (rotationPending) {
+            try { startRequestedPairing(server); }
+            catch (IOException | RuntimeException failed) {
+                rotationPending = false;
+                LOG.log(System.Logger.Level.WARNING, "IGSO could not save the replacement code. Check the world configuration directory.");
+            }
+        }
+        boolean pendingBeforeTransition = rotationPending;
         if (pairing != null) {
             try {
-                if (pairing.tick(server, loader)) {
+                if (pairing.tick(server, loader, !rotationPending)) {
                     onStop();
                     open(server, now);
+                    rotationPending = pendingBeforeTransition;
                 }
             } catch (IOException | RuntimeException failure) {
                 onStop();
@@ -84,7 +124,11 @@ final class WorldLink {
         }
         if (upgrade!=null) {
             try {
-                if(upgrade.tick(server,loader)) { finishUpgrade(); return; }
+                if (upgrade.tick(server, loader, !rotationPending)) {
+                    finishUpgrade();
+                    rotationPending = pendingBeforeTransition;
+                    return;
+                }
             } catch(IOException | RuntimeException failure) {
                 upgrade.close();upgrade=null;
                 LOG.log(System.Logger.Level.WARNING,"Host pairing upgrade interrupted. Restart the world to retry.");
@@ -147,6 +191,7 @@ final class WorldLink {
     }
 
     void onStop() {
+        rotationPending = false;
         if (upgrade!=null) upgrade.close();
         upgrade=null;
         if (pairing != null) pairing.close();

@@ -33,6 +33,8 @@ final class PairingCommand {
 
     static boolean isOwnerSource(CommandSourceStack source) {
         MinecraftServer server = source.getServer();
+        // Minecraft also queries restrictions with a placeholder source when sending the command tree.
+        if (server == null) return false;
         if (server.isDedicatedServer()) {
             // withSource returns this stack only if its original output is already the server console.
             return source.getEntity() == null && source.withSource(server) == source;

@@ -76,6 +76,12 @@ final class WorldPairing implements AutoCloseable {
         return server.getPlayerList().isOp(player.getGameProfile());
     }
 
+    static boolean canIssue(MinecraftServer server, ServerPlayer player) {
+        // A LAN host may enable cheats for guests without adding them to the operator list.
+        return (isHost(server, player) && isOperator(server,player)) ||
+                server.getPlayerList().getOps().get(player.getGameProfile()) != null;
+    }
+
     static long waitSeconds(Path file, long now) throws IOException {
         if (!Files.exists(file)) return 0;
         long last = Long.parseLong(read(file).getProperty("pairing-command-at", "0"));

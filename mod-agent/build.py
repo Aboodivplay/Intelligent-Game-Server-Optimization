@@ -91,7 +91,8 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
     if tuple(map(int, game.split("."))) >= (1, 21, 9):
         pairing = java / "WorldPairing.java"
         # Keep one operator check in the source and adapt its argument to the current game API.
-        pairing.write_text(pairing.read_text().replace("isOp(player.getGameProfile())", "isOp(player.nameAndId())"))
+        pairing.write_text(pairing.read_text().replace("isOp(player.getGameProfile())", "isOp(player.nameAndId())")
+                           .replace("getOps().get(player.getGameProfile())", "getOps().get(player.nameAndId())"))
     # Minecraft added nanosecond tick reporting in 1.20.3.
     metrics_template = "1.20.1" if game in ("1.20.1","1.20.2") else "26.3"
     metrics = (source / ("game-" + metrics_template) / "WorldMetrics.java").read_text()

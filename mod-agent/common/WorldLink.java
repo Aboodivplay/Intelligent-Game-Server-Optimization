@@ -84,7 +84,7 @@ final class WorldLink {
         boolean initial = pairing != null;
         Path target = initial ? primary : upgradeFile;
         var player = requestingOperator == null ? null : server.getPlayerList().getPlayer(requestingOperator);
-        if (requestingOperator != null && (player == null || !WorldPairing.isOperator(server,player))) {
+        if (requestingOperator != null && (player == null || !WorldPairing.canIssue(server,player))) {
             rotationPending = false;
             return;
         }

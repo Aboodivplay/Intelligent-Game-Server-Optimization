@@ -32,7 +32,7 @@ final class PairingCommand {
         MinecraftServer server = source.getServer();
         if (server == null) return false;
         if (source.getEntity() instanceof ServerPlayer player)
-            return source.withSource(player.commandSource()) == source && WorldPairing.isOperator(server,player);
+            return source.withSource(player.commandSource()) == source && WorldPairing.canIssue(server,player);
         return server.isDedicatedServer() && source.getEntity() == null && source.withSource(server) == source;
     }
 }

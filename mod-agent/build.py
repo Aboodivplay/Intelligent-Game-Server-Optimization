@@ -176,6 +176,10 @@ tasks.withType(JavaCompile).configureEach {{ options.release = {java_version} }}
     if args.world_check:
         if forge or game != "26.3":
             parser.error("--world-check requires Fabric 26.3")
+        # Verify both Xaero cache generations using synthetic tiles before running the world.
+        subprocess.run(["javac", "-d", str(root), str(source / "common/XaeroRegion.java"),
+                        str(source / "test/XaeroRegionCheck.java")], check=True)
+        subprocess.run(["java", "-cp", str(root), "edu.petra.igso.mods.XaeroRegionCheck"], check=True)
         # Test classes live in a separate mod and never enter the release JAR.
         test = root / "src/gametest"
         (test / "java").mkdir(parents=True)

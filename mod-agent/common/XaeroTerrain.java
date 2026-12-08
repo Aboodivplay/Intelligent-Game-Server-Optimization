@@ -36,6 +36,7 @@ final class XaeroTerrain implements AutoCloseable {
         if (dimension.equals("minecraft:overworld")) folder = "null";
         else if (dimension.equals("minecraft:the_nether")) folder = "DIM-1";
         else if (dimension.equals("minecraft:the_end")) folder = "DIM1";
+        else if (dimension.matches("[a-z0-9_-]+:[a-z0-9_-]+")) folder = dimension.replace(':','$');
         else return;
         int left = ((card.get("x").getAsInt() >> 4)-2)*16;
         int top = ((card.get("z").getAsInt() >> 4)-2)*16;
@@ -66,6 +67,8 @@ final class XaeroTerrain implements AutoCloseable {
         for (Path root : roots) {
             Path path = root.resolve(folder).resolve("cache_1").resolve(x+"_"+z+".xwmc");
             try {
+                // Xaero keeps its last surface image here while rebuilding the active region.
+                if (!Files.isRegularFile(path)) path = path.resolveSibling(path.getFileName()+".outdated");
                 long stamp = Files.getLastModifiedTime(path).toMillis();
                 if (!Long.valueOf(stamp).equals(modified.get(path))) {
                     XaeroRegion tile = XaeroRegion.read(path);

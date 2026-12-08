@@ -152,6 +152,14 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                         || !key.get().equals(saved.getProperty("agent-key"))) throw new AssertionError("Config was not linked");
                 System.out.println("IGSO world pairing: owner chat code, automatic config and authenticated player telemetry passed.");
                 if (row.get("intervalSeconds").getAsInt()!=2) throw new AssertionError("Existing cadence changed on renewal");
+                Path adaptive=legacy.get().resolveSibling("cadence-test.properties");
+                Properties slow=new Properties(); slow.putAll(saved); slow.setProperty("interval-seconds","1");
+                try(var out=Files.newBufferedWriter(adaptive)){slow.store(out,"fixture");}
+                LinkSettings before=new LinkSettings(adaptive);
+                if(!WorldPairing.adaptInterval(adaptive,before) || new LinkSettings(adaptive).seconds!=3 ||
+                        !new LinkSettings(adaptive).agentKey.equals(before.agentKey) ||
+                        WorldPairing.adaptInterval(adaptive,before))throw new AssertionError("Adaptive config update failed");
+                Files.delete(adaptive);
                 // Advance this disposable world's cooldown to test a second request without a minute of idle ticks.
                 saved.setProperty("pairing-command-at",Long.toString(System.currentTimeMillis()-61000));
                 try (var out = Files.newBufferedWriter(legacy.get())) { saved.store(out,"fixture"); }

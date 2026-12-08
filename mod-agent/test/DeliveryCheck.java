@@ -29,6 +29,8 @@ public final class DeliveryCheck {
                     started.countDown();
                     if (!queued.await(5, TimeUnit.SECONDS)) throw new AssertionError("Producer timed out");
                 }
+                exchange.getResponseHeaders().set("X-IGSO-Interval","4");
+                exchange.getResponseHeaders().set("X-IGSO-Distance","test permit");
                 exchange.sendResponseHeaders(request == 1 ? 503 : 201, -1);
                 received.countDown();
             } catch (InterruptedException stopped) {
@@ -55,6 +57,7 @@ public final class DeliveryCheck {
                     if (!bodies.get(i).equals(Integer.toString(i + 4)))
                         throw new AssertionError("Unexpected sample order after overflow");
                 }
+                if (delivery.interval!=4 || delivery.instruction.get()!=null) throw new AssertionError("Legacy policy or cadence");
                 if (headers.stream().anyMatch(header -> !("Bearer " + key).equals(header)))
                     throw new AssertionError("Missing server credentials");
             }

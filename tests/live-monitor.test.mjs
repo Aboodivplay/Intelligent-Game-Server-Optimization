@@ -1,3 +1,4 @@
+import { hasHeartbeat, hasCurrentMap } from '../supabase/functions/igso-api/heartbeat.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -33,7 +34,7 @@ test('a fresh sample is scored with the dashboard closed and a claimed warning g
   let saved,claimed=true,delivery=0;
   const db={
     from(table){
-      const q={select:()=>q,eq:()=>q,gte:()=>q,lte:()=>q,order:()=>q,limit:async()=>({data:rows.slice().reverse()}),update:()=>q,then:resolve=>resolve({data:[]})};
+      const q={select:()=>q,eq:()=>q,gte:()=>q,lte:()=>q,maybeSingle:async()=>({data:null}),order:()=>q,limit:async()=>({data:rows.slice().reverse()}),update:()=>q,then:resolve=>resolve({data:[]})};
       return q;
     },
     rpc:async(name,args)=>{assert.equal(name,'igso_save_risk');saved=args;const result=claimed?warning:null;claimed=false;return {data:result};},
@@ -69,12 +70,19 @@ test('only a host-paired snapshot accepts operator coordinates',()=>{
   assert.deepEqual([row.operator,row.x,row.y,row.z],[true,-17,74,9]);
 });
 
+test('a host card survives only a host-paired snapshot',()=>{
+  const host={host:true,operator:false,name:'Host',x:14,y:70,z:-9,dimension:'minecraft:overworld',heights:Array(25).fill(null),terrain:'29a'.repeat(400)};
+  assert.deepEqual(privateMap({hostPaired:false,players:[host]}).players,[]);
+  const [card]=privateMap({hostPaired:true,players:[host]}).players;
+  assert.deepEqual([card.host,card.x,card.y,card.z,card.terrain],[true,14,70,-9,host.terrain]);
+});
+
 // Verify the owner boundary before any privileged queries are possible.
 test('only the owner reads a current OP location, and a stale map disappears',async()=>{
   // A single observation time ties the snapshot to its heartbeat.
-  const now=new Date().toISOString();
+  let now=new Date().toISOString();
   // This marker must be visible only for the fresh owner request.
-  const snapshot={hostPaired:true,players:[{name:'Operator',operator:true,x:9,y:54,z:-7}]};
+  const snapshot={hostPaired:true,players:[{name:'Host',host:true,operator:true,x:9,y:54,z:-7}]};
   // Provide just the two tables queried by the live reader.
   const db={from(table){
     // Simulate the latest map and its matching player count.
@@ -93,6 +101,32 @@ test('only the owner reads a current OP location, and a stale map disappears',as
   }
   // Check that the expected owner receives the actual snapshot.
   assert.deepEqual((await monitorView(db,online,'owner',false)).playerMap,snapshot);
+  now=new Date(Date.now()-6000).toISOString();
+  assert.deepEqual((await monitorView(db,{...online,last_seen:now},'owner',false)).playerMap,snapshot);
+  now=new Date(Date.now()-16000).toISOString();
+  assert.equal((await monitorView(db,{...online,last_seen:now},'owner',false)).playerMap,null);
   // A stopped server must not expose its last known coordinates.
   assert.equal((await monitorView(db,{...online,last_seen:null},'owner',false)).playerMap,null);
+});
+
+test('heartbeat and map deadlines handle clock skew, missing readings and slow connectors',()=>{
+  const now=Date.UTC(2026,11,8);
+  const at=age=>new Date(now-age).toISOString();
+  assert.equal(hasHeartbeat(at(6000),1,now),true);
+  assert.equal(hasHeartbeat(at(15000),1,now),false);
+  assert.equal(hasHeartbeat(at(19000),10,now),true);
+  assert.equal(hasCurrentMap(at(15000),now),false);
+  assert.equal(hasCurrentMap(at(-5001),now),false);
+  assert.equal(hasCurrentMap(null,now),false);
+});
+
+test('the owner map preserves a correctly sized Xaero tile and rejects malformed pixels',()=>{
+  const tile=Buffer.alloc(40*40*4,82).toString('base64');
+  const player={name:'Guest',operator:false,x:0,y:70,z:0,dimension:'minecraft:overworld',heights:Array(25).fill(null),
+    mapSource:'xaero-world-map',xaeroPixels:tile,xaeroSize:40,heading:359};
+  const row=p=>privateMap({hostPaired:true,players:[p]}).players[0];
+  assert.equal(row(player).xaeroPixels,tile);
+  assert.equal(row({...player,xaeroSize:80}).xaeroPixels,undefined);
+  assert.equal(row({...player,mapSource:'other'}).xaeroPixels,undefined);
+  assert.equal(row({...player,heading:999}).heading,undefined);
 });

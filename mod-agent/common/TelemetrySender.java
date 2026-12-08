@@ -15,9 +15,13 @@ final class TelemetrySender implements AutoCloseable {
     private final Thread worker;
     private volatile boolean running = true;
     private long nextWarning;
+    volatile int interval;
+    final java.util.concurrent.atomic.AtomicBoolean slowLink = new java.util.concurrent.atomic.AtomicBoolean();
+    final java.util.concurrent.atomic.AtomicReference<String> instruction=new java.util.concurrent.atomic.AtomicReference<>();
 
     TelemetrySender(LinkSettings settings) {
         this.settings = settings;
+        interval=settings.seconds;
         worker = new Thread(this::run, "igso-delivery");
         worker.setDaemon(true);
         worker.start();
@@ -39,6 +43,10 @@ final class TelemetrySender implements AutoCloseable {
     }
 
     static int post(LinkSettings settings, byte[] payload) throws IOException {
+        return send(settings,payload,null);
+    }
+
+    private static int send(LinkSettings settings, byte[] payload, TelemetrySender receiver) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) settings.endpoint.toURL().openConnection();
         try {
             connection.setRequestMethod("POST");
@@ -53,7 +61,19 @@ final class TelemetrySender implements AutoCloseable {
             try (OutputStream body = connection.getOutputStream()) {
                 body.write(payload);
             }
-            return connection.getResponseCode();
+            int status=connection.getResponseCode();
+            if (status>=200 && status<300 && receiver!=null && receiver.running) {
+                String period=connection.getHeaderField("X-IGSO-Interval");
+                if (period!=null && period.matches("[1-5]")) {
+                    receiver.interval=Integer.parseInt(period);
+                    receiver.slowLink.set(false);
+                } else if (receiver.interval == 1 && receiver.waiting.size() >= 5) {
+                    receiver.slowLink.set(true);
+                }
+                String action=connection.getHeaderField("X-IGSO-Distance");
+                if (settings.hostPaired && action!=null && action.length()<=220) receiver.instruction.set(action);
+            }
+            return status;
         } finally {
             connection.disconnect();
         }
@@ -69,7 +89,7 @@ final class TelemetrySender implements AutoCloseable {
                 while (running) {
                     int status = -1;
                     try {
-                        status = post(settings, payload);
+                        status = send(settings, payload, this);
                     } catch (IOException unavailable) {
                         // A timeout can also mean that only the acknowledgement was lost.
                     }

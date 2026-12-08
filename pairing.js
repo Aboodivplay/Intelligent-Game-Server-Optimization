@@ -1,7 +1,7 @@
 import { api, escapeHtml as safe } from './api.js?v=accounts-live-22';
 
 // Share the installation instructions with the setup and downloads pages.
-import { hostInstructions } from './monitoring.js?v=connector-23';
+import { hostInstructions } from './monitoring.js?v=connector-243';
 
 // The short-lived code goes to the owner's dashboard. The world keeps its private proof on disk.
 export function pairWorld({ server, showModal, manual, connected }) {
@@ -11,7 +11,7 @@ export function pairWorld({ server, showModal, manual, connected }) {
       ${server ? `<p>Pair with <strong>${safe(server.name)}</strong>. Its previous key will stop working when this world confirms.</p>` :
         '<label for="pair-name">World name on dashboard</label><input id="pair-name" name="name" required minlength="2" maxlength="60">'}
       <label for="pair-code">Minecraft pairing code</label>
-      <input id="pair-code" name="code" required maxlength="40" autocomplete="off" spellcheck="false" placeholder="Paste the host’s code">
+      <input id="pair-code" name="code" required maxlength="40" autocomplete="off" spellcheck="false" placeholder="Paste your private code">
       <p id="pair-status" role="status"></p>
       <div class="actions"><button class="button primary" type="submit">Pair world</button>
       ${manual ? '<button class="button" id="manual-server" type="button">Manual setup</button>' : ''}
@@ -48,10 +48,14 @@ export function pairWorld({ server, showModal, manual, connected }) {
         }
         if (state.state === 'expired') break;
       }
-      // Both chat and the dedicated config receive replacement codes after expiry.
-      if (visible()) status.textContent = 'Code expired. Copy the latest code from the host.';
+      // Expired codes need a new explicit request.
+      if (visible()) status.textContent = 'Code expired. Run /igso code as an operator to request a new one.';
     } catch (error) {
-      if (visible()) status.textContent = error.message;
+      if (visible()) {
+        status.textContent = error.status === 409
+          ? 'This code is unavailable or was already claimed. Check your server list. To pair again, use /igso code with connector 2.4.3 and paste the new code here.'
+          : error.message;
+      }
     } finally { button.disabled = false; }
   };
 }

@@ -8,6 +8,8 @@ public final class FabricMonitor implements ModInitializer {
     @Override public void onInitialize() {
         // Both a local world and a dedicated server run these server lifecycle events.
         WorldLink link = new WorldLink("Fabric");
+        net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
+                (dispatcher, registry, environment) -> PairingCommand.register(dispatcher, link));
         ServerTickEvents.END_SERVER_TICK.register(link::onTick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> link.onStop());
     }

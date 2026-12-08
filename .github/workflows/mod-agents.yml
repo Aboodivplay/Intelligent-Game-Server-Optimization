@@ -1,6 +1,8 @@
-name: Forge and Fabric agents
+name: Minecraft connectors
+run-name: "Build Minecraft connectors · #${{ github.run_number }}"
 on:
   push:
+    branches: [main]
     paths: ['mod-agent/**', '.github/workflows/mod-agents.yml']
   pull_request:
     paths: ['mod-agent/**', '.github/workflows/mod-agents.yml']
@@ -37,13 +39,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: ${{ matrix.jdk }}
       - name: Set up Gradle for the Fabric toolchain
         if: matrix.loader == 'fabric'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '9.8.2'
       - name: Prepare the virtual display for the local-world check
@@ -55,11 +57,25 @@ jobs:
           fi
       - name: Build the connector
         run: python3 mod-agent/build.py ${{ matrix.loader }} ${{ matrix.game }} --out dist ${{ matrix.loader == 'fabric' && matrix.game == '26.3' && '--world-check' || '' }}
+      - name: Check the packaged Forge connector in a dedicated world
+        if: matrix.loader == 'forge' && (matrix.game == '1.20.1' || matrix.game == '26.3')
+        shell: bash
+        env:
+          GAME: ${{ matrix.game }}
+        run: |
+          set -euo pipefail
+          if [[ "$GAME" == "1.20.1" ]]; then FORGE=47.4.26; else FORGE=66.1.5; fi
+          artifact="forge-$GAME-$FORGE-installer.jar"
+          url="https://maven.minecraftforge.net/net/minecraftforge/forge/$GAME-$FORGE/$artifact"
+          curl --fail --silent --show-error --location --retry 3 "$url" -o "$RUNNER_TEMP/$artifact"
+          sha=$(curl --fail --silent --show-error --location --retry 3 "$url.sha1")
+          printf '%s  %s\n' "$sha" "$RUNNER_TEMP/$artifact" | sha1sum -c -
+          python3 tests/forge-runtime.py "mods/igso-forge-$GAME.jar" "$RUNNER_TEMP/$artifact" "$GAME"
       - name: Verify queued delivery
         run: |
           javac -d "$RUNNER_TEMP/igso-check" mod-agent/common/LinkSettings.java mod-agent/common/TelemetrySender.java mod-agent/test/DeliveryCheck.java
           java -cp "$RUNNER_TEMP/igso-check" edu.petra.igso.mods.DeliveryCheck
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: igso-${{ matrix.loader }}-${{ matrix.game }}
           path: dist/*
@@ -69,21 +85,15 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: igso-*
           path: downloads
           merge-multiple: true
-      - name: Record the tested JARs for the release commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for file in downloads/*.jar downloads/*.zip; do
-            sha=$(jq -n --arg content "$(base64 -w0 "$file")" '{content:$content,encoding:"base64"}' |
-              gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq '.sha')
-            echo "mods/$(basename "$file") $sha"
-          done
+      - name: Save connector downloads
+        uses: actions/upload-artifact@v6
+        with:
+          name: minecraft-downloads
+          path: downloads/
+          if-no-files-found: error

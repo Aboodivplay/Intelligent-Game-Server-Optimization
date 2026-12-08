@@ -1,12 +1,13 @@
-import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=connector-23';
-import { pairWorld } from './pairing.js?v=connector-23';
+import { hasHeartbeat, hasCurrentMap } from './supabase/functions/igso-api/heartbeat.js';
+import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=connector-243';
+import { pairWorld } from './pairing.js?v=connector-243';
 import { manageInvites, bindShared, sharedPage } from './sharing.js?v=accounts-live-22';
-import { agentConfig, loaderField } from './monitoring.js?v=connector-23';
+import { agentConfig, loaderField } from './monitoring.js?v=connector-243';
 import { showAccountSecurity } from './account-security.js?v=accounts-live-22';
 import { api, openApp, escapeHtml as safe, download } from './api.js?v=accounts-live-22';
 import { hasSavedSession, readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './session.js?v=accounts-live-22';
 import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=connector-22';
-import { forecastPanel, versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-23';
+import { forecastPanel, versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-243';
 
 // Only navigation and current UI state live here. Server records come from the API.
 let user = null;
@@ -65,6 +66,16 @@ async function loadDashboard() {
   const request = ++dashboardRequest;
   const data = await api('/dashboard' + query);
   if (owner !== user || requestedServer !== serverId || request !== dashboardRequest) return;
+  for (const server of data.servers) {
+    const previous = dashboard.servers.find(entry => entry.id === server.id);
+    // A rising capture time proves uploads are still arriving while a queue drains.
+    if (previous?.lastSeen && Date.parse(server.lastSeen) > Date.parse(previous.lastSeen)) {
+      server.lastProgressAt = Date.now();
+    } else {
+      server.lastProgressAt = previous?.lastProgressAt;
+    }
+    if (!server.online && server.lastSeen) server.online = hasHeartbeat(server.lastSeen, server.intervalSeconds || 1);
+  }
   dashboard = data;
   if (!dashboard.servers.some(server => server.id === serverId)) serverId = dashboard.servers[0]?.id || '';
   loadedServerId = serverId;
@@ -575,7 +586,16 @@ function updatePanel(panel, html) {
   // A tab switch can remove the panel before its response arrives.
   if (!panel || renderedPanels.get(panel) === html) return;
   // Insert markup produced by the dashboard's display functions.
+  const tiles=new Map(Array.from(panel.querySelectorAll('canvas[data-xaero-pixels]'), tile=>[tile.dataset.xaeroPixels,tile]));
   panel.innerHTML = html;
+  // Movement updates the marker even while the underlying Xaero tile stays the same.
+  for (const tile of panel.querySelectorAll('canvas[data-xaero-pixels]')) {
+    const previous=tiles.get(tile.dataset.xaeroPixels);
+    if (previous) {
+      tile.replaceWith(previous);
+      tiles.delete(tile.dataset.xaeroPixels);
+    }
+  }
   // Cache this version for the next comparison.
   renderedPanels.set(panel, html);
   // Paint any new terrain canvases after adding them to the page.
@@ -595,9 +615,8 @@ async function refreshMonitor() {
   // Ignore a view that has not finished rendering for this server.
   if (!panel || loadedServerId !== id) return;
   // Expire private cards even if a previous fetch is taking too long.
-  const maxAge = 3000 * (selectedServer()?.intervalSeconds || 1);
   // Use the last accepted sample time to decide whether coordinates are current.
-  if (!predicting && dashboard.playerMap && !(Date.now() - Date.parse(dashboard.observedAt) < maxAge)) {
+  if (!predicting && dashboard.playerMap && !hasCurrentMap(dashboard.observedAt)) {
     // Prevent a tab change from restoring an expired snapshot.
     dashboard.playerMap = null;
     // Replace coordinates with a waiting message.
@@ -626,7 +645,7 @@ async function refreshMonitor() {
       // Capture the source time for later freshness checks.
       dashboard.observedAt = live.observedAt;
       // Drop delayed or undated responses before drawing any positions.
-      dashboard.playerMap = Date.now() - Date.parse(live.observedAt) < maxAge ? live.playerMap : null;
+      dashboard.playerMap = hasCurrentMap(live.observedAt) ? live.playerMap : null;
       // Show only the current owner's map and online count.
       updatePanel(panel, playersPanel(dashboard.playerMap, selectedServer(), live.playerCount));
     }

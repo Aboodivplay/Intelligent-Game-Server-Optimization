@@ -1,6 +1,7 @@
-import {crashPanel,playersPanel} from './live-monitor.js?v=connector-23';
+import { hasCurrentMap } from './supabase/functions/igso-api/heartbeat.js';
+import {crashPanel,playersPanel} from './live-monitor.js?v=connector-243';
 import { invitePanel } from './sharing.js?v=accounts-live-22';
-import { loaderField, modGuide } from './monitoring.js?v=connector-23';
+import { loaderField, modGuide } from './monitoring.js?v=connector-243';
 import { escapeHtml as safe } from './api.js?v=accounts-live-22';
 import { brand } from './pages.js?v=connector-22';
 import { minecraftVersions } from './supabase/functions/igso-api/minecraft-versions.js';
@@ -48,11 +49,16 @@ function title(titleText, subtitle, servers = [], selectedId = '') {
 }
 
 export function emptyDashboard(servers, selected) {
-  return title('Server overview', 'Server readings appear after your Minecraft agent connects.', servers, selected?.id) + `${selected ? `<div class="notice amber"><b>OFFLINE / NO RECENT HEARTBEAT</b> · ${selected.lastSeen ? safe(new Date(selected.lastSeen).toLocaleString()) : "Agent has not connected yet"}. Check the server or agent connection.</div>` : ""}<section class="empty-state"><img class="connection-block" src="assets/minecraft/grass-block.png?v=vanilla" width="64" height="67" alt=""><div class="eyebrow">${selected ? 'WAITING FOR REAL TELEMETRY' : 'NO SERVER CONNECTED'}</div><h2>${selected ? safe(selected.name) + ' is waiting for its agent.' : 'Connect your first Minecraft server.'}</h2><p>${selected ? 'The connection has been registered, but no fresh server telemetry is available. Open Agent setup for monitoring availability and installation details.' : 'Install the matching server agent, connect it with a server-specific key, and your real server details will appear here.'}</p><button class="button primary" ${selected ? 'data-tab="Agent setup"' : 'id="first-server"'}>${selected ? 'View agent setup' : 'Set up a connection'} ↗</button><p class="field-hint">No CPU, memory, tick rate, entity count or prediction is shown without a fresh sample from your server.</p></section>`;
+  return title('Server overview', 'Server readings appear after your Minecraft agent connects.', servers, selected?.id) + `${selected ? `<div class="notice amber"><b>${selected.lastSeen ? "OFFLINE / NO RECENT HEARTBEAT" : "WAITING FOR THE FIRST HEARTBEAT"}</b> · ${selected.lastSeen ? safe(new Date(selected.lastSeen).toLocaleString()) : "Agent has not connected yet"}. Check that the selected world is running. Singleplayer can pause at the game menu even while its window stays open.</div>` : ""}<section class="empty-state"><img class="connection-block" src="assets/minecraft/grass-block.png?v=vanilla" width="64" height="67" alt=""><div class="eyebrow">${selected ? 'WAITING FOR REAL TELEMETRY' : 'NO SERVER CONNECTED'}</div><h2>${selected ? safe(selected.name) + ' is waiting for its agent.' : 'Connect your first Minecraft server.'}</h2><p>${selected ? 'The connection has been registered, but no fresh server telemetry is available. Open Agent setup for monitoring availability and installation details.' : 'Install the matching server agent, connect it with a server-specific key, and your real server details will appear here.'}</p><button class="button primary" ${selected ? 'data-tab="Agent setup"' : 'id="first-server"'}>${selected ? 'View agent setup' : 'Set up a connection'} ↗</button><p class="field-hint">No CPU, memory, tick rate, entity count or prediction is shown without a fresh sample from your server.</p></section>`;
 }
 
 export function overview(data, server) {
   const sample = data.telemetry.at(-1);
+  if (server && !server.online && sample && Date.now() - server.lastProgressAt < 15000) {
+    return title(safe(server.name), 'Server overview', data.servers, server.id) +
+      '<section class="panel panel-pad" role="status"><h2>Receiving delayed telemetry</h2><p>The connector is uploading queued readings. The latest sample was captured at ' +
+      safe(new Date(sample.timestamp).toLocaleTimeString()) + '. Current readings will appear here when uploads catch up.</p></section>';
+  }
   if (!server?.online || !sample) return emptyDashboard(data.servers, server);
   const mismatch = server.minecraftVersion && sample.minecraftVersion && server.minecraftVersion !== sample.minecraftVersion;
   const versionNotice = mismatch ? `<p class="notice amber">Your agent reports Minecraft ${safe(sample.minecraftVersion)}. This server is set to ${safe(server.minecraftVersion)} in Settings.</p>` : '';
@@ -156,7 +162,8 @@ export function livePlayers(data, server) {
   if (!server) return emptyDashboard(data.servers, server);
   const sample = server.online ? data.telemetry.at(-1) : null;
   // Avoid showing old private positions when switching back from another tab.
-  const current = server.online && Date.now() - Date.parse(data.observedAt) < 3000 * (server.intervalSeconds || 1);
+  const current = server.online && hasCurrentMap(data.observedAt);
   // The next live poll fills the map if the original dashboard snapshot is stale.
-  return title('Live players','Current positions and nearby loaded chunks.',data.servers,server.id)+'<div id="live-player-map">'+playersPanel(current ? data.playerMap : null,server,sample?.players)+'</div>';
+  return title('Live players','Current positions and nearby loaded chunks.',data.servers,server.id)+'<div id="live-player-map">'+playersPanel(current ? data.playerMap : null,server,sample?.players)+'</div>'+
+    '<details class="panel panel-pad"><summary>Missing a player or coordinates?</summary><p>Install connector 2.4.3 in the host profile and remove the older IGSO JAR from its mods folder. Restart Minecraft. Run /igso code as an operator if you need to pair again. For terrain, enable Xaero’s World Map in the LAN host’s profile and explore the area. A current host pairing reconnects automatically. Only your owner account can read this private map, including your own host card.</p><div class="actions"><a class="button" href="downloads.html?loader='+encodeURIComponent(server.loader)+'&amp;version='+encodeURIComponent(server.minecraftVersion)+'">Matching download</a><button id="pair-existing" class="button">Pair this world</button></div></details>';
 }

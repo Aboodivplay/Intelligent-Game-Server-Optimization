@@ -12,6 +12,14 @@ export async function worldPairing(request: Request, path: string, token: string
     checkMinecraftVersion(input.minecraftVersion);
     const proof = (await hash('igso-pair-v1/'+input.minute+'/'+token)).slice(0,16);
     const digest = await hash(input.minute.toString(36)+proof);
+    if (input.boundServerId !== undefined) {
+      if (typeof input.boundServerId !== 'string' || !/^[0-9a-f-]{36}$/i.test(input.boundServerId))
+        reject('Invalid existing server.',400);
+      const claim = checked(await admin.from('igso_world_pairings').select('server_id,create_server')
+        .eq('code_hash',digest).maybeSingle());
+      if (!claim || claim.create_server || claim.server_id !== input.boundServerId)
+        return reply({state:'pending'},202);
+    }
     const credential = await hash(await hash('igso-agent-v1/'+token));
     const id = checked(await admin.rpc('igso_pair_finish',{digest,credential,platform:input.loader,game:input.minecraftVersion}));
     return id ? reply({serverId:id},200) : reply({state:'pending'},202);

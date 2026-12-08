@@ -80,11 +80,19 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
     java.mkdir(parents=True)
     for file in (source / "common").glob("*.java"):
         shutil.copyfile(file, java / file.name)
+    controls = forge and game == "1.20.1"
+    if controls:
+        shutil.copyfile(source / "forge-1.20.1/ServerDistance.java", java / "ServerDistance.java")
+    # Older releases use the player entity itself as the command output.
+    if tuple(map(int, game.split("."))) < (1, 21, 2):
+        command = java / "PairingCommand.java"
+        command.write_text(command.read_text().replace("withSource(player.commandSource())", "withSource(player)"))
     # Minecraft 1.21.9 changed the operator list lookup from GameProfile to NameAndId.
     if tuple(map(int, game.split("."))) >= (1, 21, 9):
         pairing = java / "WorldPairing.java"
         # Keep one operator check in the source and adapt its argument to the current game API.
-        pairing.write_text(pairing.read_text().replace("isOp(player.getGameProfile())", "isOp(player.nameAndId())"))
+        pairing.write_text(pairing.read_text().replace("isOp(player.getGameProfile())", "isOp(player.nameAndId())")
+                           .replace("getOps().get(player.getGameProfile())", "getOps().get(player.nameAndId())"))
     # Minecraft added nanosecond tick reporting in 1.20.3.
     metrics_template = "1.20.1" if game in ("1.20.1","1.20.2") else "26.3"
     metrics = (source / ("game-" + metrics_template) / "WorldMetrics.java").read_text()
@@ -121,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
         (resources / "META-INF/mods.toml").write_text(meta)
         # Some MDKs expand the project name in their default run configuration.
         with (root / "gradle.properties").open("a") as props:
-            props.write("\nmod_id=igso_monitor\nmod_name=IGSO Server Monitor\nmod_group_id=edu.petra.igso.mods\nmod_version=2.3.0\n")
+            props.write("\nmod_id=igso_monitor\nmod_name=IGSO Server Monitor\nmod_group_id=edu.petra.igso.mods\nmod_version=2.4.3\n")
     else:
         shutil.copyfile(source / "fabric/FabricMonitor.java", java / "FabricMonitor.java")
         meta = json.loads((source / "game-26.3/fabric.mod.json").read_text())
@@ -146,7 +154,8 @@ rootProject.name = 'igso-monitor'
         (root / "build.gradle").write_text(f"""
 plugins {{ id '{plugin}' version '1.19.4' }}
 group = 'edu.petra.igso'
-version = '2.3.0'
+version = '2.4.3'
+repositories {{ maven {{ url = 'https://maven-central.storage-download.googleapis.com/maven2' }} }}
 dependencies {{
     minecraft 'com.mojang:minecraft:{args.version}'
     {mapping}
@@ -167,6 +176,10 @@ tasks.withType(JavaCompile).configureEach {{ options.release = {java_version} }}
     if args.world_check:
         if forge or game != "26.3":
             parser.error("--world-check requires Fabric 26.3")
+        # Verify both Xaero cache generations using synthetic tiles before running the world.
+        subprocess.run(["javac", "-d", str(root), str(source / "common/XaeroRegion.java"),
+                        str(source / "test/XaeroRegionCheck.java")], check=True)
+        subprocess.run(["java", "-cp", str(root), "edu.petra.igso.mods.XaeroRegionCheck"], check=True)
         # Test classes live in a separate mod and never enter the release JAR.
         test = root / "src/gametest"
         (test / "java").mkdir(parents=True)
@@ -174,7 +187,7 @@ tasks.withType(JavaCompile).configureEach {{ options.release = {java_version} }}
         shutil.copyfile(source / "test/LocalWorldCheck.java", test / "java/LocalWorldCheck.java")
         (test / "resources/fabric.mod.json").write_text(json.dumps({
             "schemaVersion": 1, "id": "igso_world_check", "version": "1", "environment": "client",
-            "entrypoints": {"fabric-client-gametest": ["edu.petra.igso.check.LocalWorldCheck"]},
+            "entrypoints": {"fabric-client-gametest": ["edu.petra.igso.mods.LocalWorldCheck"]},
         }))
         with (root / "build.gradle").open("a") as script:
             script.write("""
@@ -198,4 +211,13 @@ fabricApi {
     # A ZIP provides a browser-friendly alternative and contains the exact same installable JAR.
     with zipfile.ZipFile(dest.with_suffix(".zip"), "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.write(dest, dest.name)
+    if controls:
+        for name in ("ForgeWorldCheck.java", "DistanceCheck.java"):
+            shutil.copyfile(source / "test" / name, java / name)
+        check = subprocess.run([str(gradle), "--no-daemon", "runGameTestServer"], cwd=root,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=420)
+        if b"IGSO_DISTANCE_CHECK_PASSED" not in check.stdout or check.returncode:
+            print(check.stdout[-5000:].decode(errors="replace"))
+            raise RuntimeError("Forge distance check failed")
+        print("Verified reduction and restoration in Forge 1.20.1")
     print(dest)

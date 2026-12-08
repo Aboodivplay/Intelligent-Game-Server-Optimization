@@ -1,3 +1,4 @@
+import { hasHeartbeat, hasCurrentMap } from './heartbeat.js';
 import { predictServerRisk } from './prediction.js';
 
 const key = Deno.env.get('RESEND_API_KEY'), from = Deno.env.get('IGSO_ALERT_FROM');
@@ -14,6 +15,7 @@ export function privateMap(value:any) {
   const hostPaired = value.hostPaired === true;
   // Check the role before accepting coordinates from a host-paired connector.
   const players = value.players.filter((p:any) => p &&
+    (p.host !== true || hostPaired) &&
     // A missing role is valid only for a legacy map, which contains regular players.
     (p.operator === false || (hostPaired ? p.operator === true : p.operator === undefined)) &&
     // Minecraft names are short identifiers that can be displayed on cards.
@@ -22,15 +24,25 @@ export function privateMap(value:any) {
     typeof p.dimension==='string' && /^[a-z0-9_.-]+:[a-z0-9_./-]{1,100}$/.test(p.dimension) &&
     Array.isArray(p.heights) && p.heights.length===25 && p.heights.every((h:any)=>h===null || Number.isInteger(h)&&Math.abs(h)<=32768))
     // Copy only display fields and normalize the operator badge to a boolean.
-    .map(({name,x,y,z,dimension,heights,terrain,operator}:any)=>({name,x,y,z,dimension,heights,operator:operator === true,
-      terrain:typeof terrain==='string' && /^(?:[0-9a-f]{3}|---){400}$/.test(terrain) ? terrain : undefined}));
+    .map(({name,x,y,z,dimension,heights,terrain,operator,host,mapSource,heading,xaeroPixels,xaeroSize}:any)=>{
+      const source = ['xaero-world-map','xaero-unavailable'].includes(mapSource) ? mapSource : undefined;
+      const detailed = source === 'xaero-world-map' && [40,80].includes(xaeroSize) &&
+        typeof xaeroPixels === 'string' && xaeroPixels.length === 4*Math.ceil(xaeroSize*xaeroSize*4/3) &&
+        /^[A-Za-z0-9+/]+={0,2}$/.test(xaeroPixels);
+      return {name,x,y,z,dimension,heights,operator:operator === true,host:hostPaired && host === true,
+        mapSource:source,heading:Number.isInteger(heading) && heading>=0 && heading<360 ? heading : undefined,
+        xaeroPixels:detailed ? xaeroPixels : undefined,xaeroSize:detailed ? xaeroSize : undefined,
+        terrain:typeof terrain==='string' && /^(?:[0-9a-f]{3}|---){400}$/.test(terrain) ? terrain : undefined};
+    });
   const addons:Record<string,string> = {};
   for (const id of ['xaerominimap','xaeroworldmap','journeymap']) {
     const version=value.addons?.[id];
     if (typeof version==='string' && /^[a-z0-9+._-]{1,64}$/i.test(version)) addons[id]=version;
   }
   // This flag explains restricted visibility. It never authorizes a dashboard reader.
-  return {players,addons,hostPaired};
+  const pages=Number.isSafeInteger(value.pages) && value.pages>0 ? value.pages : 1;
+  const page=Number.isSafeInteger(value.page) && value.page>=1 && value.page<=pages ? value.page : 1;
+  return {players,addons,hostPaired,page,pages};
 }
 
 export async function recordCrash(db:any,s:any,body:any) {
@@ -97,8 +109,11 @@ export async function monitorView(db:any, s:any, viewerId:string, withReports:bo
   ]);
   const row=data(latest), loc=data(map);
   const fresh=!!s.last_seen && Date.now()-Date.parse(s.last_seen)<3000*(s.sample_interval||1);
-  const mapFresh=fresh && loc && Date.parse(loc.observed_at)===Date.parse(s.last_seen);
+  const connected = hasHeartbeat(s.last_seen, s.sample_interval || 10);
+  // Another telemetry row can arrive while the map and the player count are being read.
+  const mapFresh = connected && loc && row && hasCurrentMap(loc.observed_at) &&
+    Date.parse(loc.observed_at) >= Math.max(Date.parse(s.last_seen), Date.parse(row.recorded_at));
   return {prediction:fresh ? (row?.forecast || {state:'collecting',available:0,required:60}) : {state:'offline'},
-    playerMap:mapFresh ? loc.snapshot : null, playerCount:fresh ? row?.player_count : null, observedAt:fresh ? row?.recorded_at : null,
+    playerMap:mapFresh ? loc.snapshot : null, playerCount:connected ? row?.player_count : null, observedAt:mapFresh ? loc.observed_at : (connected ? row?.recorded_at : null),
     crashes:data(crashes),emailConfigured:mailReady,emailEnabled:s.risk_email};
 }

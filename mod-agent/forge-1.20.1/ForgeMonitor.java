@@ -10,8 +10,13 @@ public final class ForgeMonitor {
     private final WorldLink link = new WorldLink("Forge");
 
     public ForgeMonitor() {
+        MinecraftForge.EVENT_BUS.addListener(this::registerCommands);
         MinecraftForge.EVENT_BUS.addListener(this::onTick);
         MinecraftForge.EVENT_BUS.addListener(this::onStop);
+    }
+
+    private void registerCommands(net.minecraftforge.event.RegisterCommandsEvent event) {
+        PairingCommand.register(event.getDispatcher(), link);
     }
 
     private void onTick(TickEvent.ServerTickEvent event) {

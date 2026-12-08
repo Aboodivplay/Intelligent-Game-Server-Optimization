@@ -2,7 +2,7 @@
 
 Run `/igso code` as a Minecraft operator. Only the player who runs the command receives the clickable code. The server console can also request a code in its private configuration file. Codes last up to ten minutes, with a 60-second cooldown per world. An OP renewing a paired world uses the existing owner’s dashboard connection. A first link created by a guest OP carries metrics only. The LAN host or dedicated console can establish the private owner map.
 
-Install the matching loader and Minecraft version on the computer hosting the world. For a Fabric singleplayer world, put the JAR in the launcher's profile `mods/` folder. Run `/igso code` as an operator and copy the private reply. Keep the rest of the file private. Sign in to the IGSO dashboard, choose **Connect server → Pair with code**, enter a server name and paste the code. Keep the world open until it connects. For a dedicated server use its `mods/` and `config/` folders. Players joining someone else's server need the host to install the mod there.
+Install the matching loader and Minecraft version on the computer hosting the world. For a Forge or Fabric singleplayer world, put the JAR in the launcher's profile `mods/` folder. Run `/igso code` as an operator and copy the private reply. Sign in to the IGSO dashboard, choose **Connect server → Pair with code**, enter a server name and paste the code. Keep the world open until it connects. For a dedicated server use its `mods/` and `config/` folders. Players joining someone else's server need the host to install the mod there.
 
 [Download a monitoring mod](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/downloads.html). Choose a JAR, or download the ZIP and extract the single JAR inside it. Both contain the same compiled mod.
 
@@ -27,7 +27,7 @@ The interval accepts 1 to 5 seconds. Server tick callbacks capture observed TPS,
 
 Install connector 2.4.3 in the host profile and restart Minecraft. Existing worlds reconnect with their saved settings. To renew a link, open Settings → Pair this world on the same dashboard connection.
 
-Server crash reports are reduced to exception types and stack locations. A hard stop may delay delivery until the next launch. On its first accepted sample it logs “IGSO connection established.” The connector registers the private operator command /igso code. A paired Forge 1.20.1 dedicated host can opt into reversible simulation-distance adjustments under Remediation. See the [operator guide](../docs/gp2-alignment.md).
+Server crash reports are reduced to exception types and stack locations. A hard stop may delay delivery until the next launch. On its first accepted sample it logs “IGSO connection established.” The connector registers the private operator command /igso code.
 
 One background worker sends timestamped samples with stable IDs. It retries transport failures, HTTP 408, 429 and 5xx responses after 1, 2, 4 and then 8 seconds. At most 120 samples wait in memory, plus one in flight. When full, the oldest waiting sample is replaced. Outstanding samples are discarded when the server shuts down.
 

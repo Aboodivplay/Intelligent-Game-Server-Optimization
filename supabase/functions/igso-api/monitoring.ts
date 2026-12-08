@@ -25,8 +25,16 @@ export function privateMap(value:any) {
     typeof p.dimension==='string' && /^[a-z0-9_.-]+:[a-z0-9_./-]{1,100}$/.test(p.dimension) &&
     Array.isArray(p.heights) && p.heights.length===25 && p.heights.every((h:any)=>h===null || Number.isInteger(h)&&Math.abs(h)<=32768))
     // Copy only display fields and normalize the operator badge to a boolean.
-    .map(({name,x,y,z,dimension,heights,terrain,operator,host}:any)=>({name,x,y,z,dimension,heights,operator:operator === true,host:hostPaired && host === true,
-      terrain:typeof terrain==='string' && /^(?:[0-9a-f]{3}|---){400}$/.test(terrain) ? terrain : undefined}));
+    .map(({name,x,y,z,dimension,heights,terrain,operator,host,mapSource,heading,xaeroPixels,xaeroSize}:any)=>{
+      const source = ['xaero-world-map','xaero-unavailable'].includes(mapSource) ? mapSource : undefined;
+      const detailed = source === 'xaero-world-map' && [40,80].includes(xaeroSize) &&
+        typeof xaeroPixels === 'string' && xaeroPixels.length === 4*Math.ceil(xaeroSize*xaeroSize*4/3) &&
+        /^[A-Za-z0-9+/]+={0,2}$/.test(xaeroPixels);
+      return {name,x,y,z,dimension,heights,operator:operator === true,host:hostPaired && host === true,
+        mapSource:source,heading:Number.isInteger(heading) && heading>=0 && heading<360 ? heading : undefined,
+        xaeroPixels:detailed ? xaeroPixels : undefined,xaeroSize:detailed ? xaeroSize : undefined,
+        terrain:typeof terrain==='string' && /^(?:[0-9a-f]{3}|---){400}$/.test(terrain) ? terrain : undefined};
+    });
   const addons:Record<string,string> = {};
   for (const id of ['xaerominimap','xaeroworldmap','journeymap']) {
     const version=value.addons?.[id];

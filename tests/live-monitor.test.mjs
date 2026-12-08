@@ -119,3 +119,14 @@ test('heartbeat and map deadlines handle clock skew, missing readings and slow c
   assert.equal(hasCurrentMap(at(-5001),now),false);
   assert.equal(hasCurrentMap(null,now),false);
 });
+
+test('the owner map preserves a correctly sized Xaero tile and rejects malformed pixels',()=>{
+  const tile=Buffer.alloc(40*40*4,82).toString('base64');
+  const player={name:'Guest',operator:false,x:0,y:70,z:0,dimension:'minecraft:overworld',heights:Array(25).fill(null),
+    mapSource:'xaero-world-map',xaeroPixels:tile,xaeroSize:40,heading:359};
+  const row=p=>privateMap({hostPaired:true,players:[p]}).players[0];
+  assert.equal(row(player).xaeroPixels,tile);
+  assert.equal(row({...player,xaeroSize:80}).xaeroPixels,undefined);
+  assert.equal(row({...player,mapSource:'other'}).xaeroPixels,undefined);
+  assert.equal(row({...player,heading:999}).heading,undefined);
+});

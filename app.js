@@ -1,14 +1,14 @@
 import { hasHeartbeat, hasCurrentMap } from './supabase/functions/igso-api/heartbeat.js';
 import {mount} from './controls.js?v=2.4';
-import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=connector-24';
-import { pairWorld } from './pairing.js?v=connector-24';
+import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=connector-243';
+import { pairWorld } from './pairing.js?v=connector-243';
 import { manageInvites, bindShared, sharedPage } from './sharing.js?v=accounts-live-22';
-import { agentConfig, loaderField } from './monitoring.js?v=connector-24';
+import { agentConfig, loaderField } from './monitoring.js?v=connector-243';
 import { showAccountSecurity } from './account-security.js?v=accounts-live-22';
 import { api, openApp, escapeHtml as safe, download } from './api.js?v=accounts-live-22';
 import { hasSavedSession, readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './session.js?v=accounts-live-22';
 import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=connector-22';
-import { forecastPanel, versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-242';
+import { forecastPanel, versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-243';
 
 // Only navigation and current UI state live here. Server records come from the API.
 let user = null;
@@ -609,7 +609,16 @@ function updatePanel(panel, html) {
   // A tab switch can remove the panel before its response arrives.
   if (!panel || renderedPanels.get(panel) === html) return;
   // Insert markup produced by the dashboard's display functions.
+  const tiles=new Map(Array.from(panel.querySelectorAll('canvas[data-xaero-pixels]'), tile=>[tile.dataset.xaeroPixels,tile]));
   panel.innerHTML = html;
+  // Movement updates the marker even while the underlying Xaero tile stays the same.
+  for (const tile of panel.querySelectorAll('canvas[data-xaero-pixels]')) {
+    const previous=tiles.get(tile.dataset.xaeroPixels);
+    if (previous) {
+      tile.replaceWith(previous);
+      tiles.delete(tile.dataset.xaeroPixels);
+    }
+  }
   // Cache this version for the next comparison.
   renderedPanels.set(panel, html);
   // Paint any new terrain canvases after adding them to the page.

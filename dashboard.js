@@ -1,8 +1,8 @@
 import { hasCurrentMap } from './supabase/functions/igso-api/heartbeat.js';
 import {slowdown,signals} from './controls.js?v=2.4';
-import {crashPanel,playersPanel} from './live-monitor.js?v=connector-24';
+import {crashPanel,playersPanel} from './live-monitor.js?v=connector-243';
 import { invitePanel } from './sharing.js?v=accounts-live-22';
-import { loaderField, modGuide } from './monitoring.js?v=connector-24';
+import { loaderField, modGuide } from './monitoring.js?v=connector-243';
 import { escapeHtml as safe } from './api.js?v=accounts-live-22';
 import { brand } from './pages.js?v=connector-22';
 import { minecraftVersions } from './supabase/functions/igso-api/minecraft-versions.js';
@@ -171,5 +171,5 @@ export function livePlayers(data, server) {
   const current = server.online && hasCurrentMap(data.observedAt);
   // The next live poll fills the map if the original dashboard snapshot is stale.
   return title('Live players','Current positions and nearby loaded chunks.',data.servers,server.id)+'<div id="live-player-map">'+playersPanel(current ? data.playerMap : null,server,sample?.players)+'</div>'+
-    '<details class="panel panel-pad"><summary>Missing a player or coordinates?</summary><p>Install connector 2.4.2 in the host profile and remove the older IGSO JAR from its mods folder. Restart Minecraft. On LAN, copy the host chat code if one appears, then pair here. Have the guest rejoin. A current host pairing reconnects automatically. Only your owner account can read this private map, including your own host card.</p><div class="actions"><a class="button" href="downloads.html?loader='+encodeURIComponent(server.loader)+'&amp;version='+encodeURIComponent(server.minecraftVersion)+'">Matching download</a><button id="pair-existing" class="button">Pair this world</button></div></details>';
+    '<details class="panel panel-pad"><summary>Missing a player or coordinates?</summary><p>Install connector 2.4.3 in the host profile and remove the older IGSO JAR from its mods folder. Restart Minecraft. Run /igso code as an operator if you need to pair again. For terrain, enable Xaero’s World Map in the LAN host’s profile and explore the area. A current host pairing reconnects automatically. Only your owner account can read this private map, including your own host card.</p><div class="actions"><a class="button" href="downloads.html?loader='+encodeURIComponent(server.loader)+'&amp;version='+encodeURIComponent(server.minecraftVersion)+'">Matching download</a><button id="pair-existing" class="button">Pair this world</button></div></details>';
 }

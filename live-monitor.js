@@ -35,26 +35,41 @@ export function playersPanel(map,server,count) {
     : 'OP locations are off for this connection. See Agent setup to upgrade and pair this world once.';
   // Render the private cards from the latest accepted snapshot.
   const cards=(map?.players || []).map(p=>{
-    const known=p.heights.filter(h=>h!==null),low=Math.min(...known),high=Math.max(...known);
-    const cells=p.terrain ? '<canvas width="20" height="20" data-map-pixels="'+safe(p.terrain)+'"></canvas>'
-      : p.heights.map(h=>'<span style="background:'+(h===null?'#222a2c':'hsl(100 27% '+Math.round(25+45*(h-low)/Math.max(1,high-low))+'%)')+'" title="'+(h===null?'Chunk not loaded':'Surface Y '+h)+'"></span>').join('');
+    const detail=p.mapSource==='xaero-world-map' && [40,80].includes(p.xaeroSize)
+      && typeof p.xaeroPixels==='string' && p.xaeroPixels.length===4*Math.ceil(p.xaeroSize*p.xaeroSize*4/3);
+    const cells=detail ? '<canvas width="'+p.xaeroSize+'" height="'+p.xaeroSize+'" data-xaero-pixels="'+safe(p.xaeroPixels)+'"></canvas>'
+      : p.terrain ? '<canvas width="20" height="20" data-map-pixels="'+safe(p.terrain)+'"></canvas>' : '';
     const x=(32+((p.x%16+16)%16)+.5)/80*100,z=(32+((p.z%16+16)%16)+.5)/80*100;
+    const yaw=Number.isInteger(p.heading) ? p.heading : null;
+    const marker='<i class="'+(yaw===null?'':'direction-marker')+'" style="left:'+x+'%;top:'+z+'%;'+(yaw===null?'':'transform:translate(-50%,-50%) rotate('+(yaw+180)+'deg)')+'"></i>';
+    const label=p.mapSource==='xaero-world-map'?'Xaero’s World Map':'Legacy connector terrain';
+    const mapImage=cells ? '<figure><div class="igso-chunks" role="img" aria-label="'+label+', north up">'+cells+marker+'</div><figcaption>'+label+'</figcaption></figure>' :
+      '<p>Waiting for Xaero’s saved surface map for this area.</p>';
     const wp=map.addons?.xaerominimap ? '<button class="button small" data-xaero-waypoint="'+safe(JSON.stringify({name:p.name,x:p.x,y:p.y,z:p.z,version:map.addons.xaerominimap}))+'">Export Xaero waypoint</button>' : '';
     // Label operators so the host can identify their positions at a glance.
     const badge = (p.host === true ? ' · Host' : '') + (p.operator === true ? ' · OP' : '');
     // Keep the name escaped next to its role and coordinates.
-    return '<article><h3>'+safe(p.name)+badge+'</h3><p>X '+p.x+' · Y '+p.y+' · Z '+p.z+' · '+safe(p.dimension)+'</p><div class="igso-chunks" role="img" aria-label="Five by five chunk map, north at the top">'+cells+'<i style="left:'+x+'%;top:'+z+'%"></i></div>'+wp+'</article>';
+    return '<article><h3>'+safe(p.name)+badge+'</h3><p>X '+p.x+' · Y '+p.y+' · Z '+p.z+' · '+safe(p.dimension)+'</p>'+mapImage+wp+'</article>';
   }).join('');
   // Explain the pairing policy even when there are no visible players.
-  return '<section class="panel panel-pad"><h2>Live player map</h2><p>'+(Number.isInteger(count)?count+' online. ':'')+privacy+(map?.pages>1?' Showing group '+Number(map.page)+' of '+Number(map.pages)+'. Groups rotate with each new sample.':'')+'</p>'+(names.length?'<p>Installed on this host · '+names.join(' · ')+'</p>':'')+(cards?'<p>North is up. Each map covers 80 × 80 blocks. Dark gray marks unloaded chunks.</p><div class="player-maps">'+cards+'</div>':'<p>'+(Array.isArray(map?.players)?'No visible players.':'Waiting for a current map from a linked connector.')+'</p>')+'</section>';
+  return '<section class="panel panel-pad"><h2>Live player map</h2><p>'+(Number.isInteger(count)?count+' online. ':'')+privacy+(map?.pages>1?' Showing group '+Number(map.page)+' of '+Number(map.pages)+'. Groups rotate with each new sample.':'')+'</p>'+(names.length?'<p>Installed on this host · '+names.join(' · ')+'</p>':'')+(cards?'<p>North is up. Each map covers 80 × 80 blocks. The checkerboard marks areas without map data.</p><div class="player-maps">'+cards+'</div>':'<p>'+(Array.isArray(map?.players)?'No visible players.':'Waiting for a current map from a linked connector.')+'</p>')+'</section>';
 }
 
 export function drawTerrain(root) {
+  for (const canvas of root.querySelectorAll('canvas[data-xaero-pixels]:not([data-drawn])')) {
+    const ctx=canvas.getContext('2d'), bytes=atob(canvas.dataset.xaeroPixels);
+    const pixels=ctx.createImageData(canvas.width,canvas.height);
+    if (bytes.length!==pixels.data.length) continue;
+    for(let i=0;i<bytes.length;i++) pixels.data[i]=bytes.charCodeAt(i);
+    ctx.putImageData(pixels,0,0);
+    canvas.dataset.drawn="true";
+  }
   for (const canvas of root.querySelectorAll('canvas[data-map-pixels]')) {
     const ctx=canvas.getContext('2d'), pixels=canvas.dataset.mapPixels;
     for (let n=0;n<400;n++) {
       const color=pixels.slice(3*n,3*n+3);
-      ctx.fillStyle=color==='---'?'#222a2c':'#'+color;
+      if (color==='---') continue;
+      ctx.fillStyle='#'+color;
       ctx.fillRect(n%20,Math.floor(n/20),1,1);
     }
   }

@@ -17,11 +17,13 @@ final class WorldLink {
     private WorldPairing pairing;
     private WorldPairing upgrade;
     private boolean rotationPending;
+    private UUID requestingOperator;
     private Path upgradeFile, primary;
     private LinkSettings settings;
     private TelemetrySender sender;
     private CrashReports reports;
     private OperatingSystemMXBean cpu;
+    private XaeroTerrain terrain;
     private boolean opened;
     private long previous;
     private int ticks;
@@ -41,6 +43,8 @@ final class WorldLink {
             pairing = WorldPairing.load(file);
             if (pairing != null) return;
             settings = new LinkSettings(file);
+            if (!server.isDedicatedServer() && settings.hostPaired)
+                terrain = new XaeroTerrain(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT));
             control = new DistanceControl();
             reports = new CrashReports(settings);
             cpu = ManagementFactory.getPlatformMXBean(OperatingSystemMXBean.class);
@@ -48,7 +52,7 @@ final class WorldLink {
             previous = now;
             sender = new TelemetrySender(settings);
             // Keep telemetry active while the local host proves ownership of an older link.
-            if (WorldPairing.cloud(settings.endpoint) && (!settings.hostPaired || java.nio.file.Files.exists(upgradeFile))) {
+            if (WorldPairing.cloud(settings.endpoint) && ((!settings.hostPaired && !settings.operatorOnly) || java.nio.file.Files.exists(upgradeFile))) {
                 upgrade=WorldPairing.load(upgradeFile);
                 if (upgrade==null) finishUpgrade();
             }
@@ -58,7 +62,7 @@ final class WorldLink {
         }
     }
 
-    String requestCode(MinecraftServer server) throws IOException {
+    String requestCode(MinecraftServer server, net.minecraft.server.level.ServerPlayer operator) throws IOException {
         if (!opened) open(server, System.nanoTime());
         if (pairing == null && (settings == null || !WorldPairing.cloud(settings.endpoint))) {
             return "Use a direct IGSO dashboard connection for code pairing.";
@@ -68,6 +72,7 @@ final class WorldLink {
         Path pendingFile = pairing != null || !java.nio.file.Files.exists(upgradeFile) ? primary : upgradeFile;
         long seconds = WorldPairing.waitSeconds(pendingFile, System.currentTimeMillis());
         if (seconds > 0) return "Wait " + seconds + " seconds before requesting another pairing code.";
+        requestingOperator = operator == null ? null : operator.getUUID();
         rotationPending = true;
         return null;
     }
@@ -78,18 +83,26 @@ final class WorldLink {
         if (current != null && current.hasRequest()) return;
         boolean initial = pairing != null;
         Path target = initial ? primary : upgradeFile;
-        WorldPairing fresh = WorldPairing.renew(target, initial ? 1 : settings.seconds);
+        var player = requestingOperator == null ? null : server.getPlayerList().getPlayer(requestingOperator);
+        if (requestingOperator != null && (player == null || !WorldPairing.canIssue(server,player))) {
+            rotationPending = false;
+            return;
+        }
+        boolean hostAuthority = player == null || WorldPairing.isHost(server,player);
+        // An OP can renew the same owner's link. A new OP-only link carries metrics alone.
+        String bound = !hostAuthority && !initial ? settings.serverId.toString() : null;
+        boolean privateMaps = hostAuthority || (bound != null && settings.hostPaired);
+        WorldPairing fresh = WorldPairing.renew(target, initial ? 1 : sender.interval,bound,privateMaps);
         if (current != null) current.close();
         if (initial) pairing = fresh;
         else upgrade = fresh;
         rotationPending = false;
-        if (server.isDedicatedServer()) {
-            LOG.log(System.Logger.Level.INFO, "IGSO: copy pairing-code from " + target.toAbsolutePath());
-        }
+        fresh.deliver(player);
+        if (player == null) LOG.log(System.Logger.Level.INFO, "IGSO: copy pairing-code from " + target.toAbsolutePath());
     }
 
     private void finishUpgrade() throws IOException {
-        if (!new LinkSettings(upgradeFile).hostPaired) throw new IOException("Incomplete host pairing");
+        new LinkSettings(upgradeFile); // Validate the completed credentials before replacing the active link.
         java.nio.file.Files.move(upgradeFile,primary,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         onStop();
     }
@@ -139,6 +152,13 @@ final class WorldLink {
         if (permit!=null && settings.hostPaired) {
             control.accept(permit, () -> ServerDistance.read(server), n -> ServerDistance.apply(server,n),System.currentTimeMillis(), now);
         }
+        if (sender.interval == 1 && sender.slowLink.getAndSet(false)) {
+            try {
+                if (WorldPairing.adaptInterval(primary,settings)) sender.interval = 3;
+            } catch (IOException unavailable) {
+                LOG.log(System.Logger.Level.WARNING,"IGSO could not save the sampling interval.");
+            }
+        }
         int period=sender.interval;
         ticks++;
         long elapsed = now - previous;
@@ -176,7 +196,7 @@ final class WorldLink {
             sample.addProperty("players", server.getPlayerCount());
             sample.addProperty("entities", WorldMetrics.entities(server));
             // Legacy links keep sending regular readings while OP locations require host pairing.
-            try { sample.add("playerMap", PlayerMap.snapshot(server, settings.hostPaired, mapSequence++)); }
+            try { if (!settings.operatorOnly) sample.add("playerMap", PlayerMap.snapshot(server, settings.hostPaired, mapSequence++, terrain)); }
             catch (RuntimeException | LinkageError mapUnavailable) {
                 // A third-party block may fail to provide a map color. Keep the measurements flowing.
             }
@@ -200,6 +220,8 @@ final class WorldLink {
         reports = null;
         if (sender != null) sender.close();
         sender = null;
+        if (terrain != null) terrain.close();
+        terrain = null;
         settings = null;
         cpu = null;
         opened = false;

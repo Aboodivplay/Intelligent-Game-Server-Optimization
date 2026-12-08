@@ -91,7 +91,8 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
     if tuple(map(int, game.split("."))) >= (1, 21, 9):
         pairing = java / "WorldPairing.java"
         # Keep one operator check in the source and adapt its argument to the current game API.
-        pairing.write_text(pairing.read_text().replace("isOp(player.getGameProfile())", "isOp(player.nameAndId())"))
+        pairing.write_text(pairing.read_text().replace("isOp(player.getGameProfile())", "isOp(player.nameAndId())")
+                           .replace("getOps().get(player.getGameProfile())", "getOps().get(player.nameAndId())"))
     # Minecraft added nanosecond tick reporting in 1.20.3.
     metrics_template = "1.20.1" if game in ("1.20.1","1.20.2") else "26.3"
     metrics = (source / ("game-" + metrics_template) / "WorldMetrics.java").read_text()
@@ -128,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix="igso-build-") as temp:
         (resources / "META-INF/mods.toml").write_text(meta)
         # Some MDKs expand the project name in their default run configuration.
         with (root / "gradle.properties").open("a") as props:
-            props.write("\nmod_id=igso_monitor\nmod_name=IGSO Server Monitor\nmod_group_id=edu.petra.igso.mods\nmod_version=2.4.2\n")
+            props.write("\nmod_id=igso_monitor\nmod_name=IGSO Server Monitor\nmod_group_id=edu.petra.igso.mods\nmod_version=2.4.3\n")
     else:
         shutil.copyfile(source / "fabric/FabricMonitor.java", java / "FabricMonitor.java")
         meta = json.loads((source / "game-26.3/fabric.mod.json").read_text())
@@ -153,7 +154,7 @@ rootProject.name = 'igso-monitor'
         (root / "build.gradle").write_text(f"""
 plugins {{ id '{plugin}' version '1.19.4' }}
 group = 'edu.petra.igso'
-version = '2.4.2'
+version = '2.4.3'
 repositories {{ maven {{ url = 'https://maven-central.storage-download.googleapis.com/maven2' }} }}
 dependencies {{
     minecraft 'com.mojang:minecraft:{args.version}'
@@ -175,6 +176,10 @@ tasks.withType(JavaCompile).configureEach {{ options.release = {java_version} }}
     if args.world_check:
         if forge or game != "26.3":
             parser.error("--world-check requires Fabric 26.3")
+        # Verify both Xaero cache generations using synthetic tiles before running the world.
+        subprocess.run(["javac", "-d", str(root), str(source / "common/XaeroRegion.java"),
+                        str(source / "test/XaeroRegionCheck.java")], check=True)
+        subprocess.run(["java", "-cp", str(root), "edu.petra.igso.mods.XaeroRegionCheck"], check=True)
         # Test classes live in a separate mod and never enter the release JAR.
         test = root / "src/gametest"
         (test / "java").mkdir(parents=True)

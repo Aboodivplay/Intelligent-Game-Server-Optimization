@@ -1,6 +1,6 @@
 # How IGSO works
 
-Use /igso code in the LAN host’s Minecraft chat to generate a fresh pairing code. On a dedicated server, run igso code at the local console and read pairing-code from the private file it names. Wait 60 seconds between requests. Use the latest code within its ten-minute window. An existing connection keeps sending readings while you pair.
+Run `/igso code` as a Minecraft operator. Only the player who runs the command receives the clickable code. The server console can also request a code in its private configuration file. Codes last up to ten minutes, with a 60-second cooldown per world. An OP renewing a paired world uses the existing owner’s dashboard connection. A first link created by a guest OP carries metrics only. The LAN host or dedicated console can establish the private owner map.
 
 ## 1. Start with one world
 
@@ -16,11 +16,11 @@ For a confirmation or recovery email, emailProof creates a temporary verifier in
 
 ## 3. Pair a world once
 
-WorldPairing.configFor reads the world's marker and combines it with the real save path to select a private configuration folder. This keeps two saves in one launcher profile separate. A new connection creates a random secret there. displayCode combines a minute counter with a digest derived from that secret. The code expires after ten minutes. On LAN only the local host gets the chat message. On a dedicated server the code appears as pairing-code in the private properties file. Limit file access to the host.
+WorldPairing.configFor reads the world's marker and combines it with the real save path to select a private configuration folder. This keeps two saves in one launcher profile separate. A new connection creates a random secret there. displayCode combines a minute counter with a digest derived from that secret. The code expires after ten minutes. The operator receives the code through a direct player message. The local console writes its own code to a private configuration file.
 
 pairing.js submits the short code to /pairings using the signed-in account. world-pairing.ts verifies the time and records a pending claim for that owner. The connector polls /pairings/finish with its proof. The database matches the two requests. After confirmation the connector replaces the temporary pairing fields with the server ID and agent key. The database holds a key digest. Later starts read the saved properties. A pending response means the other side has yet to complete its step.
 
-Install connector 2.4.2 in the host profile, replacing the older IGSO JAR. Restart Minecraft and open the same world. On LAN, copy the code from host chat. On a dedicated server, read pairing-code from host-upgrade.properties or igso.properties in the world’s config directory. Open Settings → Pair this world for your existing server. Keep the other configuration values private. If someone else owns the old dashboard connection, create a new connection on the host's own account. Earlier dedicated connectors could issue codes to OPs. To protect old connections, OP locations stay off until the host completes the new pairing flow. The same restriction applies to manually supplied keys. Share only the short code with your own dashboard and keep the config private.
+Install connector 2.4.3 in the host profile and restart Minecraft. Existing worlds reconnect with their saved settings. To renew a link, open Settings → Pair this world on the same dashboard connection.
 
 ## 4. Trace one second of gameplay
 

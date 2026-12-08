@@ -24,7 +24,8 @@ final class WorldPairing implements AutoCloseable {
     private final Path file;
     private final String secret;
     private final URI telemetry;
-    private final Set<UUID> notified = new HashSet<>();
+    private final String boundServer;
+    private boolean rejected;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "igso-pairing");
         thread.setDaemon(true);
@@ -34,11 +35,11 @@ final class WorldPairing implements AutoCloseable {
     private long issued;
     private long nextCheck;
     private long nextPoll;
-    // Remember which code was written so a dedicated host only needs a file update on rotation.
-    private long published = -1;
+
 
     private WorldPairing(Path file, Properties values) {
         this.file = file;
+        boundServer = values.getProperty("pairing-bound-server","");
         secret = values.getProperty("pairing-secret", "");
         if (!secret.matches("[0-9a-f]{64}")) throw new IllegalArgumentException("Invalid pending configuration");
         issued = Long.parseLong(values.getProperty("pairing-issued", "0"));
@@ -75,6 +76,12 @@ final class WorldPairing implements AutoCloseable {
         return server.getPlayerList().isOp(player.getGameProfile());
     }
 
+    static boolean canIssue(MinecraftServer server, ServerPlayer player) {
+        // A LAN host may enable cheats for guests without adding them to the operator list.
+        return (isHost(server, player) && isOperator(server,player)) ||
+                server.getPlayerList().getOps().get(player.getGameProfile()) != null;
+    }
+
     static long waitSeconds(Path file, long now) throws IOException {
         if (!Files.exists(file)) return 0;
         long last = Long.parseLong(read(file).getProperty("pairing-command-at", "0"));
@@ -95,9 +102,11 @@ final class WorldPairing implements AutoCloseable {
         return values;
     }
 
-    static WorldPairing renew(Path file, int seconds) throws IOException {
+    static WorldPairing renew(Path file, int seconds, String bound, boolean privateMaps) throws IOException {
         Properties values = newProof(seconds);
         values.setProperty("pairing-command-at", Long.toString(System.currentTimeMillis()));
+        if (bound != null) values.setProperty("pairing-bound-server",bound);
+        if (!privateMaps) values.setProperty("pairing-access","op-v1");
         write(file, values, true);
         return new WorldPairing(file, values);
     }
@@ -113,7 +122,7 @@ final class WorldPairing implements AutoCloseable {
         Properties values = read(file);
         if (!values.containsKey("pairing-secret")) return null; // Existing manually provisioned files also work.
         // Discard any pending proof that an older connector might have shown to an operator.
-        if (!"host-v1".equals(values.getProperty("pairing-access"))) {
+        if (!Set.of("host-v1","op-v1").contains(values.getProperty("pairing-access",""))) {
             // Start a new proof with 256 bits of random input.
             byte[] random = new byte[32];
             // Generate locally so the dashboard never chooses the host's secret.
@@ -128,6 +137,16 @@ final class WorldPairing implements AutoCloseable {
             write(file, values, true);
         }
         return new WorldPairing(file, values);
+    }
+
+    static boolean adaptInterval(Path file, LinkSettings active) throws IOException {
+        Properties values = read(file);
+        if (!active.serverId.toString().equals(values.getProperty("server-id")) ||
+                !active.agentKey.equals(values.getProperty("agent-key")) ||
+                !"1".equals(values.getProperty("interval-seconds","1"))) return false;
+        values.setProperty("interval-seconds","3");
+        write(file,values,true);
+        return true;
     }
 
     private static Properties read(Path file) throws IOException {
@@ -157,6 +176,18 @@ final class WorldPairing implements AutoCloseable {
         } catch (NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }
     }
 
+    void deliver(ServerPlayer operator) throws IOException {
+        if (operator == null) {
+            Properties values = read(file);
+            values.setProperty("pairing-code",displayCode());
+            write(file,values,true);
+        } else {
+            String hint = boundServer.isEmpty() ? "IGSO pairing code (click to copy): " :
+                    "IGSO code for the existing owner's Settings > Pair this world (click to copy): ";
+            operator.sendSystemMessage(Component.literal(hint).append(ComponentUtils.copyOnClickText(displayCode())));
+        }
+    }
+
     private String displayCode() {
         String proof = digest("igso-pair-v1/" + issued + "/" + secret).substring(0, 16);
         return (Long.toString(issued, 36) + "-" + proof.substring(0,4) + "-" + proof.substring(4,8) + "-" + proof.substring(8,12) + "-" + proof.substring(12)).toUpperCase(Locale.ROOT);
@@ -171,10 +202,16 @@ final class WorldPairing implements AutoCloseable {
             try {
                 String id = request.get();
                 if (id != null) {
+                    if (!boundServer.isEmpty() && !boundServer.equals(id)) {
+                        // Older dashboards can accept a code for the wrong entry. Keep this world's owner link intact.
+                        rejected = true;
+                        return false;
+                    }
                     Properties values = read(file);
                     if (!secret.equals(values.getProperty("pairing-secret"))) return true;
                     values.remove("pairing-secret");
                     values.remove("pairing-issued");
+                    values.remove("pairing-bound-server");
                     // Remove the readable code after the dashboard confirms the connection.
                     values.remove("pairing-code");
                     values.setProperty("server-id", id);
@@ -188,42 +225,7 @@ final class WorldPairing implements AutoCloseable {
                 Thread.currentThread().interrupt();
             } finally { request = null; }
         }
-        List<ServerPlayer> admins = new ArrayList<>();
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            // Only the local game host can receive the code in chat.
-            if (isHost(server, player)) admins.add(player);
-        }
-        notified.retainAll(admins.stream().map(ServerPlayer::getUUID).toList());
-        // A dedicated host can pair from disk without a player joining.
-        if (admins.isEmpty() && !server.isDedicatedServer()) return false;
-        long current = minute();
-        if (issued > current + 1 || current >= issued + 10) {
-            Properties values = read(file);
-            if (!secret.equals(values.getProperty("pairing-secret"))) return true;
-            issued = current;
-            values.setProperty("pairing-issued", Long.toString(issued));
-            write(file, values, true);
-            notified.clear();
-        }
-        // Publish the current dedicated code only to the private host configuration.
-        if (server.isDedicatedServer() && published != issued) {
-            // Read the current file in case the host installed a manual configuration.
-            Properties values = read(file);
-            // Reopen the link when the config has changed externally.
-            if (!secret.equals(values.getProperty("pairing-secret"))) return true;
-            // Only this short-lived value should be pasted into the dashboard.
-            values.setProperty("pairing-code", displayCode());
-            // Use the existing private temporary file and replace the old config in one move.
-            write(file, values, true);
-            // Avoid touching disk again until the code expires.
-            published = issued;
-        }
-        for (ServerPlayer player : admins) {
-            if (notified.add(player.getUUID())) {
-                player.sendSystemMessage(Component.literal("IGSO pairing code (click to copy). Existing dashboard? Settings > Pair this world. New server? Connect server. ")
-                        .append(ComponentUtils.copyOnClickText(displayCode())));
-            }
-        }
+        if (rejected || minute() >= issued + 10 || issued > minute() + 1) return false;
         if (allowPoll && request == null && (nextPoll == 0 || now - nextPoll >= 0)) {
             long codeMinute = issued;
             request = worker.submit(() -> poll(loader, codeMinute));
@@ -244,6 +246,7 @@ final class WorldPairing implements AutoCloseable {
             http.setDoOutput(true);
             JsonObject body = new JsonObject();
             body.addProperty("minute", codeMinute);
+            if (!boundServer.isEmpty()) body.addProperty("boundServerId",boundServer);
             body.addProperty("loader", loader);
             body.addProperty("minecraftVersion", WorldMetrics.VERSION);
             try (OutputStream out = http.getOutputStream()) { out.write(body.toString().getBytes(StandardCharsets.UTF_8)); }

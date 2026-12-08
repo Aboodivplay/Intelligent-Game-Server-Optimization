@@ -57,6 +57,20 @@ jobs:
           fi
       - name: Build the connector
         run: python3 mod-agent/build.py ${{ matrix.loader }} ${{ matrix.game }} --out dist ${{ matrix.loader == 'fabric' && matrix.game == '26.3' && '--world-check' || '' }}
+      - name: Check the packaged Forge connector in a dedicated world
+        if: matrix.loader == 'forge' && (matrix.game == '1.20.1' || matrix.game == '26.3')
+        shell: bash
+        env:
+          GAME: ${{ matrix.game }}
+        run: |
+          set -euo pipefail
+          if [[ "$GAME" == "1.20.1" ]]; then FORGE=47.4.26; else FORGE=66.1.5; fi
+          artifact="forge-$GAME-$FORGE-installer.jar"
+          url="https://maven.minecraftforge.net/net/minecraftforge/forge/$GAME-$FORGE/$artifact"
+          curl --fail --silent --show-error --location --retry 3 "$url" -o "$RUNNER_TEMP/$artifact"
+          sha=$(curl --fail --silent --show-error --location --retry 3 "$url.sha1")
+          printf '%s  %s\n' "$sha" "$RUNNER_TEMP/$artifact" | sha1sum -c -
+          python3 tests/forge-runtime.py "mods/igso-forge-$GAME.jar" "$RUNNER_TEMP/$artifact" "$GAME"
       - name: Verify queued delivery
         run: |
           javac -d "$RUNNER_TEMP/igso-check" mod-agent/common/LinkSettings.java mod-agent/common/TelemetrySender.java mod-agent/test/DeliveryCheck.java

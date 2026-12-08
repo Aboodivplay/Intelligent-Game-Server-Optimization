@@ -57,6 +57,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
             if (!command.getAndSet(false)) return;
             try {
                 var host = server.getPlayerList().getPlayers().get(0);
+                server.getPlayerList().op(host.nameAndId());
                 var source = host.createCommandSourceStack();
                 var dispatcher = server.getCommands().getDispatcher();
                 var node = dispatcher.getRoot().getChild("igso");
@@ -73,8 +74,8 @@ public final class LocalWorldCheck implements FabricClientGameTest {
             for(var level:server.getAllLevels())for(var player:level.players()){
                 var p=PlayerMap.card(level,player,true);
                 if(p.get("x").getAsInt()==player.getBlockX() && p.get("y").getAsInt()==player.getBlockY()
-                  && p.get("z").getAsInt()==player.getBlockZ() && p.has("terrain")
-                  && p.get("terrain").getAsString().matches("(?:[0-9a-f]{3}|---){400}")
+                  && p.get("z").getAsInt()==player.getBlockZ() && !p.has("terrain")
+                  && "xaero-unavailable".equals(p.get("mapSource").getAsString())
                   && p.get("dimension").getAsString().equals("minecraft:overworld"))card.set(p);
             }
         });
@@ -115,6 +116,9 @@ public final class LocalWorldCheck implements FabricClientGameTest {
         try {
             System.setProperty("igso.api.url", "http://127.0.0.1:" + receiver.getAddress().getPort());
             try (var world = context.worldBuilder().create()) {
+                if (shown.get() != null) throw new AssertionError("Unsolicited pairing announcement");
+                commandReply.set(new java.util.concurrent.CompletableFuture<>());
+                command.set(true);
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45);
                 while (observed.get() == null && System.nanoTime() < deadline) context.waitTick();
                 JsonObject row = observed.get();
@@ -133,7 +137,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                 var visiblePlayers = row.getAsJsonObject("playerMap").getAsJsonArray("players");
                 if (visiblePlayers.size()!=1) throw new AssertionError("Expected the paired host card");
                 var ownerCard = visiblePlayers.get(0).getAsJsonObject();
-                if (!ownerCard.get("host").getAsBoolean() || !ownerCard.has("terrain")
+                if (!ownerCard.get("host").getAsBoolean() || ownerCard.has("terrain")
                         || !ownerCard.has("x") || !ownerCard.has("y") || !ownerCard.has("z"))
                     throw new AssertionError("Owner card is missing coordinates or terrain");
                 try (var configs = Files.walk(Path.of("config","igso-worlds"))) {
@@ -147,7 +151,11 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                 if (saved.containsKey("pairing-secret") || !serverId.equals(saved.getProperty("server-id"))
                         || !key.get().equals(saved.getProperty("agent-key"))) throw new AssertionError("Config was not linked");
                 System.out.println("IGSO world pairing: owner chat code, automatic config and authenticated player telemetry passed.");
-                if (row.get("intervalSeconds").getAsInt()!=1) throw new AssertionError("Unexpected cadence");
+                if (row.get("intervalSeconds").getAsInt()!=2) throw new AssertionError("Existing cadence changed on renewal");
+                // Advance this disposable world's cooldown to test a second request without a minute of idle ticks.
+                saved.setProperty("pairing-command-at",Long.toString(System.currentTimeMillis()-61000));
+                try (var out = Files.newBufferedWriter(legacy.get())) { saved.store(out,"fixture"); }
+                commandReply.set(commandResult);
                 String oldCode = shown.get();
                 String oldKey = key.get();
                 allowFinish.set(false);
@@ -176,7 +184,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                 while ((oldKey.equals(key.get()) || Files.exists(pending)) && System.nanoTime() < limit) context.waitTick();
                 if (oldKey.equals(key.get()) || Files.exists(pending) || WorldPairing.waitSeconds(legacy.get(),System.currentTimeMillis())<=0)
                     throw new AssertionError("Replacement pairing or saved cooldown failed");
-                System.out.println("IGSO: host-only /igso code, private chat, 60-second cooldown and live re-pairing passed.");
+                System.out.println("IGSO: private operator command, silent entry, cooldown and live re-pairing passed.");
                 String clock = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss"));
                 Path reports = Files.createDirectories(Path.of("crash-reports"));
                 Files.writeString(reports.resolve("crash-"+clock+"-server.txt"),
@@ -192,7 +200,7 @@ public final class LocalWorldCheck implements FabricClientGameTest {
                 || !"example:creature".equals(diagnostic.get("entityType").getAsString())
                 || !"example.mob.tick".equals(diagnostic.getAsJsonArray("frames").get(0).getAsString()))
                 throw new AssertionError("Missing sanitized crash evidence");
-            System.out.println("IGSO: one-second samples, paired host position visible, authenticated crash excerpt received.");
+            System.out.println("IGSO: paired host position visible, authenticated crash excerpt received.");
         } finally {
             System.clearProperty("igso.api.url");
             receiver.stop(0);

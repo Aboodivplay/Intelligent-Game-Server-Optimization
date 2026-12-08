@@ -16,6 +16,7 @@ final class LinkSettings {
     final int seconds;
     // Earlier versions allowed a dedicated operator to pair, so those keys cannot receive OP positions.
     final boolean hostPaired;
+    final boolean operatorOnly;
 
     LinkSettings(Path file) throws IOException {
         Properties values = new Properties();
@@ -24,6 +25,7 @@ final class LinkSettings {
         }
         // Only a completed host pairing enables operator locations.
         hostPaired = "host-v1".equals(values.getProperty("pairing-access")) && !values.containsKey("pairing-secret");
+        operatorOnly = "op-v1".equals(values.getProperty("pairing-access"));
         endpoint = endpoint(values.getProperty("endpoint", ""));
         serverId = UUID.fromString(values.getProperty("server-id", "").trim());
         agentKey = values.getProperty("agent-key", "").trim();

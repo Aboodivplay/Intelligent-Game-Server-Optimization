@@ -19,13 +19,13 @@ for game, target in targets.items():
             assert mod.testzip() is None
             if loader == "fabric":
                 metadata = json.loads(mod.read("fabric.mod.json"))
-                assert metadata["version"] == "2.4.2" and metadata["environment"] == "*" and metadata["depends"]["minecraft"] == game
+                assert metadata["version"] == "2.4.3" and metadata["environment"] == "*" and metadata["depends"]["minecraft"] == game
                 assert metadata["entrypoints"] == {"main": ["edu.petra.igso.mods.FabricMonitor"]}
                 entry = mod.read("edu/petra/igso/mods/FabricMonitor.class")
                 assert b"net/fabricmc/api/ModInitializer" in entry and b"onInitializeServer" not in entry, jar.name
             else:
                 metadata = tomllib.loads(mod.read("META-INF/mods.toml").decode())
-                assert metadata["mods"][0]["version"] == "2.4.2", jar.name
+                assert metadata["mods"][0]["version"] == "2.4.3", jar.name
                 dependencies = {row["modId"]: row for row in metadata["dependencies"]["igso_monitor"]}
                 assert dependencies["minecraft"]["versionRange"] == "[" + game + "]", jar.name
             # Every shipped loader must connect the pairing command to the game's command dispatcher.
@@ -33,7 +33,7 @@ for game, target in targets.items():
             event = (b"net/fabricmc/fabric/api/command/v2/CommandRegistrationCallback" if loader == "fabric"
                      else b"net/minecraftforge/event/RegisterCommandsEvent")
             assert event in entry and b"edu/petra/igso/mods/PairingCommand" in entry, jar.name
-            classes = {loader.title()+"Monitor", "WorldMetrics", "LinkSettings", "TelemetrySender", "WorldLink", "WorldPairing", "ServerDistance", "DistanceControl", "PairingCommand", "PlayerMap", "MapAddons", "CrashReports"}
+            classes = {loader.title()+"Monitor", "WorldMetrics", "LinkSettings", "TelemetrySender", "WorldLink", "WorldPairing", "ServerDistance", "DistanceControl", "PairingCommand", "XaeroTerrain", "XaeroRegion", "PlayerMap", "MapAddons", "CrashReports"}
             expected = {f"edu/petra/igso/mods/{cls}.class" for cls in classes}
             assert {name for name in mod.namelist() if name.endswith(".class")} == expected, jar.name
             assert not any(name.endswith((".jar", "igso.properties")) for name in mod.namelist()), jar.name

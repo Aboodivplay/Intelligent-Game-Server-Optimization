@@ -16,6 +16,7 @@ final class TelemetrySender implements AutoCloseable {
     private volatile boolean running = true;
     private long nextWarning;
     volatile int interval;
+    final java.util.concurrent.atomic.AtomicBoolean slowLink = new java.util.concurrent.atomic.AtomicBoolean();
     final java.util.concurrent.atomic.AtomicReference<String> instruction=new java.util.concurrent.atomic.AtomicReference<>();
 
     TelemetrySender(LinkSettings settings) {
@@ -63,7 +64,12 @@ final class TelemetrySender implements AutoCloseable {
             int status=connection.getResponseCode();
             if (status>=200 && status<300 && receiver!=null && receiver.running) {
                 String period=connection.getHeaderField("X-IGSO-Interval");
-                if (period!=null && period.matches("[1-5]")) receiver.interval=Integer.parseInt(period);
+                if (period!=null && period.matches("[1-5]")) {
+                    receiver.interval=Integer.parseInt(period);
+                    receiver.slowLink.set(false);
+                } else if (receiver.interval == 1 && receiver.waiting.size() >= 5) {
+                    receiver.slowLink.set(true);
+                }
                 String action=connection.getHeaderField("X-IGSO-Distance");
                 if (settings.hostPaired && action!=null && action.length()<=220) receiver.instruction.set(action);
             }

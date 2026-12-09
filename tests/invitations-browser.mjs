@@ -86,7 +86,7 @@ try {
   await row.getByRole('button',{name:'Save access'}).click();
   await owner.getByText('Access updated.').waitFor();
   await player.reload();
-  await player.getByRole('heading',{name:'Telemetry history'}).waitFor();
+  await player.getByRole('heading',{name:'Telemetry history',exact:true}).waitFor();
   await player.getByRole('heading',{name:'Online players'}).waitFor();
   await player.getByText('2',{exact:true}).waitFor();
   assert.equal(await player.getByRole('heading',{name:'Overview',exact:true}).count(),0);

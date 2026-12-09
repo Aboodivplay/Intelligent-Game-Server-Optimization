@@ -20,7 +20,7 @@ This guide follows the 18 functional requirements in Full Documentation GP2 Revi
 | FR14 | Propose, approve, reject or pause. Review a separate restoration. | SQL checks override cancellation before dispatch. An already sent request can finish. |
 | FR15 | Pair using a short-lived host code, then use a revocable per-world credential. | Integrated world test covers automatic configuration and checks the paired host’s coordinates and terrain. The host can request a fresh code with `/igso code` once per minute. A paired world keeps sending samples while it waits for a new pairing. |
 | FR16 | Bound retries and queue size, count sampling gaps, suppress stale scores and block stale decisions. | Delivery and SQLite outage tests. Agent queue holds 120 samples in memory. The SQLite collector offers durable storage but does not relay controls. |
-| FR17 | Reduce distance by one chunk and restore its recorded value on the same launch. | Forge 1.20.1 dedicated only. SQL, Java and Forge tests cover separate parts. Full hosted round trip on a dedicated server is open. |
+| FR17 | Reduce distance by one chunk and restore its recorded value on the same launch. | Forge 1.20.1 dedicated only. SQL tests cover authorization and dispatch. The packaged Forge test checks expiry, one-chunk reduction, cooldown and restoration through the connector’s HTTP transport on a disposable dedicated world. Its local receiver supplies the permits. A hosted owner-to-agent demonstration remains open. |
 | FR18 | Practice in a clearly labeled, isolated simulation. | demo.html has no account client. Browser policy blocks network connections. Example values and decisions remain local. |
 
 ## Read an alert

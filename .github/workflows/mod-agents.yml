@@ -3,9 +3,9 @@ run-name: "Build Minecraft connectors · #${{ github.run_number }}"
 on:
   push:
     branches: [main]
-    paths: ['mod-agent/**', '.github/workflows/mod-agents.yml']
+    paths: ['mod-agent/**', 'tests/forge-runtime.py', '.github/workflows/mod-agents.yml']
   pull_request:
-    paths: ['mod-agent/**', '.github/workflows/mod-agents.yml']
+    paths: ['mod-agent/**', 'tests/forge-runtime.py', '.github/workflows/mod-agents.yml']
   workflow_dispatch:
 
 permissions:

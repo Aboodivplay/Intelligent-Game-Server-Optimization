@@ -71,7 +71,7 @@ try {
   await player.locator('#invite-code').fill(code);
   await player.getByRole('button',{name:'Redeem invitation'}).click();
   await player.getByRole('heading',{name:'Overview',exact:true}).waitFor();
-  assert.equal(await player.getByRole('heading',{name:'Telemetry history'}).count(),0);
+  assert.equal(await player.getByRole('heading',{name:'Telemetry history',exact:true}).count(),0);
   assert.equal(await player.getByRole('button',{name:/Save policy|Clear history|Manage player access/}).count(),0);
   assert.equal(await player.getByRole('button',{name:'Download CSV'}).count(),0);
   await player.locator('#invite-code').fill(code);

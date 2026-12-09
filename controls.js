@@ -1,3 +1,4 @@
+import { recordsCsv } from './record-export.js';
 import {api,escapeHtml as safe,download} from './api.js?v=accounts-live-22';
 
 const stamp=t=>t?safe(new Date(t).toLocaleString()):'—';
@@ -72,12 +73,6 @@ export function render(d){
     '<details><summary>Export server records</summary><label>Records<select name="kind">'+['telemetry','forecasts','actions','alerts'].map(k=>'<option>'+k+'</option>').join('')+'</select></label>'+
     field('days','Days of history',1,1,90)+'<p>Up to 30 days, or 90 for actions. Larger exports are split into files of 10,000 records.</p>'+btn('json','Download JSON')+btn('csv','Download CSV')+'</details></section>';
 }
-function csv(rows){
-  const cols=Object.keys(rows[0]);
-  const cell=x=>{let s=x==null?'':typeof x==='object'?JSON.stringify(x):String(x);
-    if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
-  return [cols.join(','),...rows.map(r=>cols.map(k=>cell(r[k])).join(','))].join('\r\n');
-}
 export async function mount(root,id){
   if(!root||!id)return;
   const path='/servers/'+encodeURIComponent(id);
@@ -98,7 +93,7 @@ export async function mount(root,id){
           if(!root.isConnected)return;
           rows.push(...page.rows);total+=page.rows.length;before=page.next;
           if(rows.length && (!before||rows.length>=10000)){
-            download(name+'-'+(++part)+'.'+op,op==='csv'?csv(rows):JSON.stringify(rows),op==='csv'?'text/csv':'application/json');rows=[];
+            download(name+'-'+(++part)+'.'+op,op==='csv'?recordsCsv(rows):JSON.stringify(rows),op==='csv'?'text/csv':'application/json');rows=[];
           }
           msg.textContent=total+' records read · '+part+' downloads prepared.';
         }while(before);

@@ -1,4 +1,5 @@
-import { api, escapeHtml as safe } from './api.js?v=accounts-live-22';
+import { recordsCsv } from './record-export.js';
+import { api, download, escapeHtml as safe } from './api.js?v=accounts-live-22';
 
 const sections = { overview: 'Overview', history: 'Telemetry history', players: 'Online player count' };
 
@@ -83,13 +84,56 @@ export function sharedPage() {
       <label for="invite-code">One-use invitation code</label><input id="invite-code" required maxlength="40" autocomplete="off" spellcheck="false">
       <button class="button primary">Redeem invitation</button><p role="status"></p></form>
     <section class="panel panel-pad"><label for="shared-select">Server</label><select id="shared-select"></select>
-      <div id="shared-view" aria-live="polite"></div></section></main>`;
+      <div id="shared-view" aria-live="polite"></div>
+      <form id="shared-export" hidden><h3>Export telemetry history</h3>
+        <label>Time range<select name="hours"><option value="1">Last hour</option><option value="24" selected>Last 24 hours</option><option value="168">Last 7 days</option><option value="720">Last 30 days</option></select></label>
+        <p>Download up to the 300 most recent readings in this period.</p>
+        <button class="button" value="csv">Download CSV</button> <button class="button" value="json">Download JSON</button>
+        <p role="status"></p></form></section></main>`;
 }
 
 export function bindShared() {
   const form = document.querySelector('#redeem-invite');
   const select = document.querySelector('#shared-select');
   const content = document.querySelector('#shared-view');
+  const exports = document.querySelector('#shared-export');
+  const status = exports.querySelector('[role=status]');
+  let exportServer = null, exportVersion = 0;
+  function showExport(id) {
+    if (id === exportServer) return;
+    exportVersion++;
+    exportServer = id;
+    exports.hidden = !id;
+    status.textContent = '';
+    for (const button of exports.querySelectorAll('button')) button.disabled = false;
+  }
+  exports.onsubmit = async event => {
+    event.preventDefault();
+    const format = event.submitter?.value;
+    if (!exportServer || !['csv','json'].includes(format)) return;
+    const id = exportServer, version = ++exportVersion;
+    for (const button of exports.querySelectorAll('button')) button.disabled = true;
+    status.textContent='Preparing download…';
+    const current = () => exports.isConnected && version === exportVersion;
+    try {
+      const params = new URLSearchParams({hours:exports.elements.hours.value,format});
+      const result = await api('/shared/'+encodeURIComponent(id)+'/records?'+params);
+      if (!current()) return;
+      if (!result.rows.length) { status.textContent='No readings in this period.'; return; }
+      const csv = format === 'csv';
+      download('telemetry-'+id+'-'+Date.now()+'.'+format,csv ? recordsCsv(result.rows) : JSON.stringify(result.rows),
+        csv ? 'text/csv;charset=utf-8' : 'application/json');
+      status.textContent = result.truncated ? 'Downloaded the newest 300 readings in this period.' :
+        'Downloaded '+result.rows.length+' reading'+(result.rows.length===1?'':'s')+'.';
+    } catch (error) {
+      if (current()) {
+        status.textContent=error.message;
+        if (error.status===404) await refresh(id);
+      }
+    } finally {
+      if (current()) for (const button of exports.querySelectorAll('button')) button.disabled = false;
+    }
+  };
   let sequence = 0;
   async function refresh(preferred = select.value) {
     const seq = ++sequence;
@@ -101,8 +145,9 @@ export function bindShared() {
       select.innerHTML = servers.map(s=>`<option value="${safe(s.id)}">${safe(s.name)}</option>`).join('');
       if (id) select.value = id;
       select.disabled = !id;
+      showExport(view?.scopes.includes('history') ? id : null);
       content.innerHTML = view ? sharedView(view) : '<p>No shared servers. Redeem a code from your server administrator.</p>';
-    } catch (error) { if (seq === sequence && form.isConnected) content.textContent = error.message; }
+    } catch (error) { if (seq === sequence && form.isConnected) { showExport(null); content.textContent = error.message; } }
   }
   form.onsubmit = async event => {
     event.preventDefault();
@@ -116,7 +161,7 @@ export function bindShared() {
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
   };
-  select.onchange = () => { content.textContent='Loading…'; refresh(); };
+  select.onchange = () => { showExport(null); content.textContent='Loading…'; refresh(); };
   refresh();
   return refresh;
 }

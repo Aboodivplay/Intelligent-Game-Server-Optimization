@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
@@ -10,6 +11,8 @@ const code = '99999999-88888888-77777777-66666666';
 const base = '/api/servers/' + server.id + '/invitations';
 let invite;
 let unexpected = [];
+const exported={record_id:'9007199254740993',server_id:server.id,captured_at:'2026-11-24T12:00:00+00:00',
+  cpu_percent:12,jvm_heap_percent:30,ticks_per_second:20,ms_per_tick:22};
 
 async function attach(page, owner) {
   await page.route('**/api/**', async route => {
@@ -36,6 +39,12 @@ async function attach(page, owner) {
       invite.active=true; return reply({serverId:server.id});
     }
     if (path === '/api/shared') return reply({servers:!owner && invite?.active ? [{id:server.id,name:server.name}] : []});
+    if (!owner && path === '/api/shared/'+server.id+'/records') {
+      if (!invite?.active || !invite.scopes.includes('history')) return reply({error:'History unavailable'},404);
+      const q=new URL(req.url()).searchParams;
+      assert.ok(['csv','json'].includes(q.get('format')));
+      return reply({rows:q.get('hours')==='1'?[]:[exported],truncated:false});
+    }
     if (!owner && invite?.active && path === '/api/shared/' + server.id) {
       return reply({id:server.id,name:server.name,online:true,scopes:invite.scopes,
         telemetry:invite.scopes.some(s=>s==='overview'||s==='history') ? [{timestamp:'2026-11-24T12:00:00Z',cpu:12,memory:30,tps:20,mspt:22}] : [],playerCount:invite.scopes.includes('players') ? 2 : null});
@@ -64,6 +73,7 @@ try {
   await player.getByRole('heading',{name:'Overview',exact:true}).waitFor();
   assert.equal(await player.getByRole('heading',{name:'Telemetry history'}).count(),0);
   assert.equal(await player.getByRole('button',{name:/Save policy|Clear history|Manage player access/}).count(),0);
+  assert.equal(await player.getByRole('button',{name:'Download CSV'}).count(),0);
   await player.locator('#invite-code').fill(code);
   await player.getByRole('button',{name:'Redeem invitation'}).click();
   await player.getByText('This invitation is invalid or unavailable.').waitFor();
@@ -80,9 +90,20 @@ try {
   await player.getByRole('heading',{name:'Online players'}).waitFor();
   await player.getByText('2',{exact:true}).waitFor();
   assert.equal(await player.getByRole('heading',{name:'Overview',exact:true}).count(),0);
+  for (const format of ['json','csv']) {
+    const pending=player.waitForEvent('download');
+    await player.getByRole('button',{name:'Download '+format.toUpperCase()}).click();
+    const download=await pending;
+    const contents=await readFile(await download.path(),'utf8');
+    if(format==='json') assert.deepEqual(JSON.parse(contents),[exported]);
+    else assert.equal(contents,Object.keys(exported).join(',')+'\r\n'+Object.values(exported).map(v=>'"'+v+'"').join(','));
+  }
+  await player.getByLabel('Time range').selectOption('1');
+  await player.getByRole('button',{name:'Download JSON'}).click();
+  await player.getByText('No readings in this period.').waitFor();
   await row.getByRole('button',{name:'Revoke'}).click();
   await owner.getByText('Access revoked.').waitFor();
-  await player.reload();
+  await player.getByRole('button',{name:'Download CSV'}).click();
   await player.getByText('No shared servers.',{exact:false}).waitFor();
   assert.deepEqual(unexpected,[]);
   console.log('Invitations passed: issue, redeem once, scoped read, update, and revoke.');

@@ -46,3 +46,40 @@ jobs:
       - name: Check the published sign-in services
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: node tests/published-site.mjs
+
+  shared-history:
+    name: Observer history export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: igso_export_test
+          POSTGRES_PASSWORD: fixture
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d igso_export_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGDATABASE: igso_export_test
+      PGUSER: postgres
+      PGPASSWORD: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Check the observer export against a disposable database
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/shared-export-fixture.sql
+          docker run -d --name export-rest --network host \
+            -e PGRST_DB_URI=postgres://postgres:fixture@127.0.0.1/igso_export_test \
+            -e PGRST_DB_ANON_ROLE=export_reader -e PGRST_SERVER_HOST=127.0.0.1 \
+            -e PGRST_SERVER_PORT=3300 postgrest/postgrest:v13.0.4
+          npm install --no-save --package-lock=false @supabase/postgrest-js@2.118.0
+          curl --fail --silent --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:3300/ > /dev/null
+          node tests/shared-export-contract.mjs

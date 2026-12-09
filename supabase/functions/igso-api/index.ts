@@ -1,3 +1,4 @@
+import { sharedHistoryExport } from './shared-history.js';
 import { hasHeartbeat } from './heartbeat.js';
 import { modelValid, reviewMetrics } from './slowdown.js';
 import { saveReading, recordCrash, monitorView } from './monitoring.ts';
@@ -122,6 +123,17 @@ async function invitationRoutes(request: Request, path: string, user: any, origi
   if (path === '/shared' && request.method === 'GET') {
     const rows = checked(await admin.from('igso_invitations').select('server_id,igso_servers(name)').eq('member_id', user.id));
     return reply({ servers: rows.map((r: any) => ({ id: r.server_id, name: r.igso_servers.name })) }, 200, origin);
+  }
+  const exportPath = path.match(/^\/shared\/([0-9a-f-]{36})\/records$/i);
+  if (exportPath) {
+    if (request.method !== 'GET') reject('Method not allowed.',405);
+    const params = new URL(request.url).searchParams;
+    const hours = Number(params.get('hours'));
+    if (!uuid.test(exportPath[1]) || !['json','csv'].includes(params.get('format') || '') ||
+        ![1,24,168,720].includes(hours)) reject('Choose a supported time range and file format.');
+    const result = await sharedHistoryExport(admin,user.id,exportPath[1],hours);
+    if (!result) reject('History access for this server is unavailable.',404);
+    return reply(result,200,origin);
   }
   if (path.startsWith('/shared/') && request.method === 'GET') {
     const target = path.slice('/shared/'.length);

@@ -38,7 +38,7 @@ monitoring.ts validates the map shape and accepts an operator flag only under th
 
 An invitation follows /shared/{id} and igso_observer_view. Its players permission exposes the player count. The private snapshot stays out of the shared response, even when the invited account belongs to an in-game OP. Anonymous visitors have no workspace access. Database administrators and anyone with control of the host files or signed-in owner session are trusted. An owner can deliberately export a waypoint, and a downloaded copy remains on their device.
 
-In live-monitor.js, playersPanel labels OP cards and drawTerrain paints their color samples. The connector reads the host's installed map add-on versions. Xaero export checks the columns from a local waypoint header before it produces an entry. The browser draws its own terrain view. For a demonstration, use a separate invited account, promote and demote a player, check the owner's badge and confirm that the invitee sees only the count. Inform players before collecting locations.
+XaeroTerrain reads the LAN host’s saved Xaero surface cache for the current world and dimension. XaeroRegion decodes its pixels off the game thread. The owner’s live-monitor.js view draws these colors and moves the direction marker when new coordinates arrive. Uncharted areas remain transparent. Dedicated hosts without a client cache can still report XYZ. Invited accounts can see the allowed player count. They cannot read coordinates or terrain.
 
 ## 6. Follow a forecast through the model
 

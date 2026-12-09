@@ -1,4 +1,5 @@
 import { hasHeartbeat, hasCurrentMap } from './heartbeat.js';
+import { forecast } from './slowdown.js';
 import { predictServerRisk } from './prediction.js';
 
 const key = Deno.env.get('RESEND_API_KEY'), from = Deno.env.get('IGSO_ALERT_FROM');
@@ -78,8 +79,10 @@ async function windowFor(db:any,id:string,row:any) {
 
 export async function saveReading(db:any,server:any,row:any,map:any) {
   const fresh=Date.now()-Date.parse(row.timestamp)<3000*row.intervalSeconds;
-  const risk=fresh ? predictServerRisk(await windowFor(db,server.id,row),{online:true,loader:server.loader,
+  const [rows,cfg]=fresh?await Promise.all([windowFor(db,server.id,row),db.from('igso_control').select('model').eq('server_id',server.id).maybeSingle()]):[[],{data:null}];
+  const crash=fresh ? predictServerRisk(rows,{online:true,loader:server.loader,
     minecraftVersion:server.minecraft_version,threshold:server.threshold}) : {state:'delayed'};
+  const risk={...crash,slowdown:forecast(rows,server,data(cfg)?.model)};
   const job=data(await db.rpc('igso_save_risk',{target:server.id,sample:row.sampleId,risk,
     world_map:privateMap(map),mail_ready:mailReady}));
   if (job) await notifyOwner(db,server,job);
@@ -113,7 +116,9 @@ export async function monitorView(db:any, s:any, viewerId:string, withReports:bo
   // Another telemetry row can arrive while the map and the player count are being read.
   const mapFresh = connected && loc && row && hasCurrentMap(loc.observed_at) &&
     Date.parse(loc.observed_at) >= Math.max(Date.parse(s.last_seen), Date.parse(row.recorded_at));
-  return {prediction:fresh ? (row?.forecast || {state:'collecting',available:0,required:60}) : {state:'offline'},
+  const warning=fresh && row?.forecast?.slowdown?.elevated ? data(await db.from('igso_episodes').select('id,observed')
+    .eq('server_id',s.id).is('closed',null).maybeSingle()) : null;
+  return {warning,prediction:fresh ? (row?.forecast || {state:'collecting',available:0,required:60}) : {state:'offline'},
     playerMap:mapFresh ? loc.snapshot : null, playerCount:connected ? row?.player_count : null, observedAt:mapFresh ? loc.observed_at : (connected ? row?.recorded_at : null),
     crashes:data(crashes),emailConfigured:mailReady,emailEnabled:s.risk_email};
 }

@@ -1,13 +1,14 @@
 import { hasHeartbeat, hasCurrentMap } from './supabase/functions/igso-api/heartbeat.js';
+import {mount} from './controls.js?v=gp2-export1';
 import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=connector-243';
 import { pairWorld } from './pairing.js?v=connector-243';
-import { manageInvites, bindShared, sharedPage } from './sharing.js?v=accounts-live-22';
+import { manageInvites, bindShared, sharedPage } from './sharing.js?v=gp2-export1';
 import { agentConfig, loaderField } from './monitoring.js?v=connector-243';
 import { showAccountSecurity } from './account-security.js?v=accounts-live-22';
 import { api, openApp, escapeHtml as safe, download } from './api.js?v=accounts-live-22';
 import { hasSavedSession, readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './session.js?v=accounts-live-22';
 import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=connector-22';
-import { forecastPanel, versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-243';
+import { forecastPanel, versionField, dashboardShell, updateOverviewAge, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=gp2-export1';
 
 // Only navigation and current UI state live here. Server records come from the API.
 let user = null;
@@ -79,6 +80,17 @@ async function loadDashboard() {
   dashboard = data;
   if (!dashboard.servers.some(server => server.id === serverId)) serverId = dashboard.servers[0]?.id || '';
   loadedServerId = serverId;
+  notifyEpisode(serverId,data.warning);
+}
+
+function notifyEpisode(id,warning){
+  if(!id||!warning||!Number.isSafeInteger(warning.id)||document.hidden)return;
+  try{
+    const k='igso-notices-'+id;
+    if(localStorage.getItem(k)==='yes' && Number(localStorage.getItem(k+'-seen')||0)<warning.id){
+      localStorage.setItem(k+'-seen',String(warning.id));toast('New five-minute slowdown warning. Open Remediation to review it.');
+    }
+  }catch{ /* Alert history is available when browser storage is disabled. */ }
 }
 
 function drawDashboard() {
@@ -101,6 +113,7 @@ function drawDashboard() {
   if (!main) {
     app.innerHTML = dashboardShell(user, activeTab, content, [server?.loader, version].filter(Boolean).join(' '));
     drawTerrain(app);
+    updateOverviewAge(app);
     animateSections();
     bindControls();
     return;
@@ -110,6 +123,7 @@ function drawDashboard() {
   const switched = main.dataset.view !== activeTab;
   main.dataset.view = activeTab;
   main.innerHTML = content;
+  updateOverviewAge(main);
   drawTerrain(main);
   if (switched) {
     for (const button of app.querySelectorAll('.workspace-sidebar [data-tab]')) {
@@ -439,6 +453,17 @@ function confirmClearAudit() {
 }
 
 function bindControls(scope = document) {
+  const notices=scope.querySelector('#slowdown-notices');
+  if(notices){
+    const k='igso-notices-'+selectedServer()?.id;
+    try{notices.checked=localStorage.getItem(k)==='yes';}catch{notices.disabled=true;}
+    notices.onchange=()=>{try{localStorage.setItem(k,notices.checked?'yes':'no');}catch{toast('This browser could not save the preference.');}};
+  }
+  const controls=scope.querySelector("#owner-controls");
+  if(controls&&selectedServer()){
+    if(dashboard.controlVersion===1) mount(controls,selectedServer().id);
+    else controls.innerHTML='<p class="notice">The live service is running its previous version. Distance controls and slowdown alerts will appear after the service update.</p>';
+  }
   scope.querySelectorAll('[data-open]').forEach(button => button.onclick = event => { event.preventDefault(); openApp(button.dataset.open); });
   scope.querySelector('[data-game="minecraft"]')?.addEventListener('click', () => { activeTab = 'Overview'; location.hash = 'minecraft'; });
   scope.querySelector('#auth-form')?.addEventListener('submit', submitAuth);
@@ -556,7 +581,7 @@ function bindControls(scope = document) {
 setInterval(async () => {
   if (['Predictions','Live players'].includes(activeTab) && location.hash==='#minecraft') return;
   if (refreshShared && !document.hidden) return refreshShared();
-  if (location.hash !== '#minecraft' || !user || document.hidden || requestInProgress || modal.open || ['Settings', 'Agent setup'].includes(activeTab)) return;
+  if (location.hash !== '#minecraft' || !user || document.hidden || requestInProgress || modal.open || ['Settings', 'Agent setup','Remediation'].includes(activeTab)) return;
   if (document.activeElement?.closest('.workspace-main button:focus-visible, input, select, textarea')) return;
   requestInProgress = true;
   const tab = activeTab;
@@ -635,6 +660,7 @@ async function refreshMonitor() {
     const live = await api('/servers/' + encodeURIComponent(id) + '/monitor' + (reports ? '?reports=1' : ''));
     // Never place a previous world's response into a new view.
     if (!current()) return;
+    notifyEpisode(id,live.warning);
     // Predictions display the score computed at ingestion time.
     if (predicting) {
       // Replace the forecast card only when the reading changes.
@@ -664,7 +690,10 @@ async function refreshMonitor() {
   }
 }
 // Match the connector's default sampling interval.
-setInterval(refreshMonitor, 1000);
+setInterval(() => {
+  if (!document.hidden) updateOverviewAge(app);
+  refreshMonitor();
+}, 1000);
 window.addEventListener('igso-signed-out',()=>{user=null;serverId='';loadedServerId='';dashboard={servers:[],telemetry:[],audit:[]};modal.close();location.hash='login';renderRoute();});
 window.addEventListener('hashchange', renderRoute);
 document.addEventListener('visibilitychange', () => {

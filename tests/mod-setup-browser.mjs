@@ -175,6 +175,8 @@ try {
         entities:11,players:1,memoryUsedMb:150,memoryMaxMb:500,platform:loader,minecraftVersion:version};
       server={...server,online:false,intervalSeconds:1,lastSeen:sample.timestamp};
       await page.reload();
+      await page.getByText(/Stale telemetry · Connector connected/).waitFor();
+      assert.equal(await page.locator('[data-overview-forecast]').isVisible(),false);
       await page.getByText('Tick time',{exact:true}).waitFor();
       assert.match(await page.locator('.metric').filter({hasText:'Tick time'}).innerText(),/26\.7\s*ms/);
       await page.getByRole('button',{name:'Predictions',exact:true}).click();

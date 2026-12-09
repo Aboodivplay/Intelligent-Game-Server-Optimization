@@ -40,6 +40,9 @@ assert.equal(unlinked.status,202);
 assert.deepEqual(await unlinked.json(),{state:'pending'});
 const ownerMonitor = new URL('servers/00000000-0000-4000-8000-000000000001/monitor',pairingUrl);
 assert.equal((await fetch(ownerMonitor)).status,401);
+for(const name of ['controls','records']){
+  assert.equal((await fetch(new URL(name,ownerMonitor))).status,401);
+}
 
 // An expired confirmation exercises the redirect without sending an email or using a real login code.
 for (const explicit of [false, true]) {

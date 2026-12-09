@@ -1,9 +1,11 @@
 """Exercise the shipped JAR on a stock, loopback-only Forge server."""
 import argparse
 import hashlib
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+from queue import Empty, SimpleQueue
 import re
 import shutil
 import subprocess
@@ -25,10 +27,39 @@ def wait_for(read, description, process, timeout=120):
     raise TimeoutError("Timed out waiting for " + description)
 
 
+def check_distance_cycle(samples, offers, process):
+    """Follow the packaged connector's HTTP receipts on the disposable dedicated world."""
+    initial = samples[-1]["distance"]
+    session = samples[-1]["worldSession"]
+    assert initial == 6 and not samples[-1]["verified"]
+
+    def request(number, before, after, operation, result, expired=False):
+        offers.put((number, before, after, operation, expired))
+        expected = f"{number},{result},{after if result == 'applied' else before}"
+        return wait_for(lambda: next((sample for sample in reversed(samples)
+                                     if sample.get("receipt") == expected), None),
+                        f"{operation} receipt {number}", process, 25)
+
+    refused = request(1, initial, initial-1, "reduce", "refused", expired=True)
+    assert refused["distance"] == initial
+    reduced = request(2, initial, initial-1, "reduce", "applied")
+    restored_after = time.monotonic() + 31
+    assert reduced["distance"] == initial-1 and not reduced["verified"]
+    early = request(3, initial-1, initial, "restore", "refused")
+    assert early["distance"] == initial-1
+    wait_for(lambda: time.monotonic() >= restored_after, "30-second cooldown", process, 40)
+    restored = request(4, initial-1, initial, "restore", "applied")
+    assert restored["distance"] == initial and restored["verified"]
+    assert all(item["worldSession"] == session for item in samples)
+    print(f"Verified Forge distance {initial} -> {initial-1} -> {initial}, expired request and cooldown receipts.")
+
+
 def exercise(server, jar, game):
     world_id = str(uuid.uuid4())
     code = ""
     samples = []
+    offers = SimpleQueue()
+    agent_key = None
     paired = threading.Event()
     console = []
     tokens = re.compile(r"\b[0-9A-Z]+(?:-[A-F0-9]{4}){4}\b", re.I)
@@ -38,21 +69,39 @@ def exercise(server, jar, game):
             pass
 
         def do_POST(self):
+            nonlocal agent_key
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             reply, status = {}, 202
+            ticket = None
             if self.path == "/pairings/finish" and code:
                 secret = self.headers.get("Authorization", "").removeprefix("Bearer ")
                 proof = hashlib.sha256(f"igso-pair-v1/{body['minute']}/{secret}".encode()).hexdigest()
                 if code.split("-", 1)[1].replace("-", "").lower() == proof[:16]:
                     reply, status = {"serverId": world_id}, 200
+                    agent_key = hashlib.sha256(("igso-agent-v1/" + secret).encode()).hexdigest()
                     paired.set()
             if self.path == "/telemetry" and body.get("serverId") == world_id:
+                if not agent_key or not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + agent_key):
+                    self.send_error(401)
+                    return
                 samples.append(body)
                 status = 200
+                try:
+                    number, before, after, operation, expired = offers.get_nowait()
+                except Empty:
+                    pass
+                else:
+                    now = time.time_ns() // 1_000_000
+                    issued = now-4000 if expired else now
+                    expires = now-1000 if expired else now+9000
+                    ticket = ",".join(map(str, (body["worldSession"], number, issued, expires, before, after,
+                                                4, 10, 30, operation, now+3000, "permit")))
             data = json.dumps(reply).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
+            if ticket:
+                self.send_header("X-IGSO-Distance", ticket)
             self.end_headers()
             self.wfile.write(data)
 
@@ -62,7 +111,7 @@ def exercise(server, jar, game):
         shutil.copy2(jar, server / "mods" / jar.name)
         (server / "eula.txt").write_text("eula=true\n")
         (server / "server.properties").write_text(
-            "server-ip=127.0.0.1\nserver-port=0\nview-distance=3\nsimulation-distance=3\n"
+            "server-ip=127.0.0.1\nserver-port=0\nview-distance=6\nsimulation-distance=6\n"
             "spawn-chunk-radius=0\npause-when-empty-seconds=-1\n")
         (server / "user_jvm_args.txt").write_text(
             f"-Xms512M\n-Xmx2G\n-Digso.api.url=http://127.0.0.1:{collector.server_port}\n")
@@ -98,6 +147,9 @@ def exercise(server, jar, game):
             assert len({s["sampleId"] for s in samples}) >= 2
             assert all(s["playerMap"]["hostPaired"] for s in samples)
             assert settings()["server-id"] == world_id and "pairing-code" not in settings()
+            if game == "1.20.1":
+                check_distance_cycle(samples, offers, process)
+                assert "simulation-distance=6" in (server / "server.properties").read_text().splitlines()
             assert not any(tokens.search(line) for line in console), "A code was written to the console log"
             print(f"Verified packaged Forge {game} startup, private command, cooldown, pairing and heartbeats.")
         except Exception:

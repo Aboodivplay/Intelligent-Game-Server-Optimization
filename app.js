@@ -1,5 +1,5 @@
 import { hasHeartbeat, hasCurrentMap } from './supabase/functions/igso-api/heartbeat.js';
-import {mount} from './controls.js?v=2.4';
+import {mount} from './controls.js?v=gp2-20261209';
 import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=connector-243';
 import { pairWorld } from './pairing.js?v=connector-243';
 import { manageInvites, bindShared, sharedPage } from './sharing.js?v=accounts-live-22';
@@ -8,7 +8,7 @@ import { showAccountSecurity } from './account-security.js?v=accounts-live-22';
 import { api, openApp, escapeHtml as safe, download } from './api.js?v=accounts-live-22';
 import { hasSavedSession, readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './session.js?v=accounts-live-22';
 import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=connector-22';
-import { forecastPanel, versionField, dashboardShell, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=connector-243';
+import { forecastPanel, versionField, dashboardShell, updateOverviewAge, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=gp2-20261209';
 
 // Only navigation and current UI state live here. Server records come from the API.
 let user = null;
@@ -113,6 +113,7 @@ function drawDashboard() {
   if (!main) {
     app.innerHTML = dashboardShell(user, activeTab, content, [server?.loader, version].filter(Boolean).join(' '));
     drawTerrain(app);
+    updateOverviewAge(app);
     animateSections();
     bindControls();
     return;
@@ -122,6 +123,7 @@ function drawDashboard() {
   const switched = main.dataset.view !== activeTab;
   main.dataset.view = activeTab;
   main.innerHTML = content;
+  updateOverviewAge(main);
   drawTerrain(main);
   if (switched) {
     for (const button of app.querySelectorAll('.workspace-sidebar [data-tab]')) {
@@ -688,7 +690,10 @@ async function refreshMonitor() {
   }
 }
 // Match the connector's default sampling interval.
-setInterval(refreshMonitor, 1000);
+setInterval(() => {
+  if (!document.hidden) updateOverviewAge(app);
+  refreshMonitor();
+}, 1000);
 window.addEventListener('igso-signed-out',()=>{user=null;serverId='';loadedServerId='';dashboard={servers:[],telemetry:[],audit:[]};modal.close();location.hash='login';renderRoute();});
 window.addEventListener('hashchange', renderRoute);
 document.addEventListener('visibilitychange', () => {

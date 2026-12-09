@@ -17,6 +17,10 @@ try{
     assert.ok(network.every(x=>['/demo.html','/demo.js','/favicon.ico'].includes(x)));
     page.off('request',observe);
     const d={fresh:true,eligible:true,actions:[],alerts:[],policy:{distance:8,gap_count:0,lo:4,hi:10,cooldown:300,session:'launch',enabled:true}};
+    const metrics={sessions:1,events:2,warnings:2,matched:1,positives:8,windows:120,normalHours:1};
+    const result={...metrics,leadSeconds:{p10:40,p50:70,p90:100},baselines:{trend:metrics,
+      currentCondition:{...metrics,matched:0,warnings:0}}};
+    d.policy.candidate={version:'fixture-model',dataset:'fixture',validation:result,test:result};
     await page.route('**/api/servers/example/controls',route=>{
       if(route.request().method()==='POST'){
         const {op,arg}=route.request().postDataJSON();
@@ -43,6 +47,11 @@ try{
     await page.getByLabel('Sample interval (s)').fill('3');await click('Save controls');
     await page.locator('details:not([open]) > summary').filter({hasText:'Sampling and intervention policy'}).waitFor();
     assert.equal(d.policy.cadence,3);
+    await page.getByText('Slowdown model review').click();
+    await page.getByRole('heading',{name:'Held-out test'}).waitFor();
+    assert.equal(await page.getByText('Trend baseline',{exact:true}).count(),2);
+    assert.equal(await page.getByText(/Median 70 s/).count(),2);
+    assert.equal(await page.getByText(/Between-launch uncertainty is unavailable/).count(),2);
     await page.getByText('Export server records').click();
     for(const ext of ['CSV','JSON']){
       const wait=page.waitForEvent('download');await click('Download '+ext);

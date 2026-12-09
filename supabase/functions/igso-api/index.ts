@@ -1,5 +1,5 @@
 import { hasHeartbeat } from './heartbeat.js';
-import { modelValid } from './slowdown.js';
+import { modelValid, reviewMetrics } from './slowdown.js';
 import { saveReading, recordCrash, monitorView } from './monitoring.ts';
 import { worldPairing } from './world-pairing.ts';
 import { minecraftVersions, minecraftLoaders } from './minecraft-versions.js';
@@ -181,7 +181,11 @@ async function modSample(sample:any, server:any, credential:string, origin:strin
       (sample.mspt!==null && !Number.isFinite(sample.mspt)) || sample.mspt<0 || sample.mspt>1000000 || !sample.minecraftVersion) reject('Invalid mod sample or timestamp.');
   const {cpu,memory,tps,entities,players,mspt,memoryUsedMb,memoryMaxMb,minecraftVersion,platform,sampleId,intervalSeconds} = sample;
   const timestamp = new Date(time).toISOString();
-  const worldSession=typeof sample.worldSession==='string' && uuid.test(sample.worldSession)?sample.worldSession:undefined;
+  // Older connectors omit the launch ID. Never invent one from timestamps or a server ID.
+  if (sample.worldSession != null && (typeof sample.worldSession !== 'string' || !uuid.test(sample.worldSession))) {
+    reject('Invalid world launch ID.');
+  }
+  const worldSession = sample.worldSession?.toLowerCase();
   const capable=worldSession && platform==='Forge' && minecraftVersion==='1.20.1' && Number.isInteger(sample.distance) && sample.distance>=2 && sample.distance<=32;
   const control=capable?{distance:sample.distance,verified:sample.verified===true,
     receipt:typeof sample.receipt==='string' && /^[1-9]\d{0,17},(applied|refused|unknown),\d{1,2}$/.test(sample.receipt)?sample.receipt:undefined}:{};
@@ -280,9 +284,17 @@ Deno.serve(async request => {
         const summary=(r:any)=>{
           if(!r || !Array.isArray(r.launches) || !r.launches.length || r.launches.length!==r.sessions || r.launches.length>500)reject('Missing launch identifiers.');
           for(const launch of r.launches){if(typeof launch!=='string'||!uuid.test(launch)||seen.has(launch.toLowerCase()))reject('Splits must use distinct launches.');seen.add(launch.toLowerCase());}
-          const {events,warnings,matched,sessions,windows,positives}=r;
-          if(![events,warnings,matched,sessions,windows,positives].every(v=>Number.isSafeInteger(v)&&v>=0))reject('Invalid model report.');
-          return {events,warnings,matched,sessions,windows,positives};
+          const metrics=reviewMetrics(r);
+          if (!metrics) reject('Invalid model report.');
+          const baselines:Record<string,unknown>={};
+          if (r.baselines!==undefined) for (const name of ['trend','currentCondition']) {
+            const baseline=reviewMetrics(r.baselines?.[name]);
+            if (!baseline || ['sessions','windows','events','positives','normalHours'].some(key=>baseline[key]!==metrics[key])) {
+              reject('Baseline evaluations must cover the same held-out observations.');
+            }
+            baselines[name]=baseline;
+          }
+          return {...metrics,launches:r.launches.map((id:string)=>id.toLowerCase()),baselines};
         };
         const {schema,dataset,weights,center,scale,bias}=arg;
         arg={schema,dataset,weights,center,scale,bias,training:summary(arg.training),validation:summary(arg.validation),test:summary(arg.test),

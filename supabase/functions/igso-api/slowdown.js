@@ -14,8 +14,8 @@ export function valid(r) {
     r.cpu<=100 && r.memory<=100 && r.tps<=20;
 }
 // Means use actual samples in the half-open interval (t-30s,t].
-export function mean(rows,i) {
-  let count=0,tps=0,mspt=0,t=time(rows[i]);
+export function mean(rows,i,t=time(rows[i])) {
+  let count=0,tps=0,mspt=0;
   for(let n=i;n>=0;n--) {
     if(t-time(rows[n])>=30000) return {tps:tps/count,mspt:mspt/count};
     tps+=rows[n].tps; mspt+=rows[n].mspt; count++;
@@ -24,7 +24,10 @@ export function mean(rows,i) {
 }
 export const bad=m=>!!m && (m.tps<18 || m.mspt>50);
 export function features(rows) {
-  const last=rows.at(-1),end=time(last);
+  const last=rows.at(-1);
+  // Without a launch identifier the service cannot establish a continuous training window.
+  if (!last?.worldSession) return;
+  const end=time(last);
   let i=rows.length-1;
   for(;i>=0;i--){
     if(!valid(rows[i]) || i<rows.length-1 && !continuous(rows[i],rows[i+1]))return;
@@ -34,9 +37,9 @@ export function features(rows) {
   const current=mean(rows,rows.length-1);
   let earlier=rows.length-1;
   while(time(rows[earlier])>end-270000)earlier--;
-  const start=mean(rows,earlier);
+  const start=mean(rows,earlier,end-270000);
   if(!start)return;
-  const slopeScale=300000/(end-time(rows[earlier]));
+  const slopeScale=300000/270000;
   return {current,x:[20-current.tps,current.mspt,(start.tps-current.tps)*slopeScale,(current.mspt-start.mspt)*slopeScale]};
 }
 export function score(x,m){
@@ -87,4 +90,32 @@ export function modelValid(m) {
         r.sessions>0 && r.positives>0 && r.positives<r.windows && r.events>0 && r.warnings>0 &&
         r.matched<=Math.min(r.events,r.warnings) && r.matched/r.events>=.8 && r.matched/r.warnings>=.8;
     });
+}
+
+// Keep only the evaluation fields the owner can review. Earlier reports contain counts alone.
+export function reviewMetrics(r) {
+  const counts=['events','warnings','matched','sessions','windows','positives'];
+  if (!r || !counts.every(key=>Number.isSafeInteger(r[key]) && r[key]>=0) ||
+      !r.sessions || r.matched>Math.min(r.events,r.warnings) || r.positives>r.windows ||
+      r.warnings>r.windows) return null;
+  const summary=Object.fromEntries(counts.map(key=>[key,r[key]]));
+  if (r.normalHours!==undefined) {
+    if (!Number.isFinite(r.normalHours) || r.normalHours<=0) return null;
+    summary.normalHours=r.normalHours;
+  }
+  const lead=r.leadSeconds;
+  if (lead && r.matched) {
+    if (![lead.p10,lead.p50,lead.p90].every(v=>Number.isFinite(v) && v>0 && v<=300) ||
+        lead.p10>lead.p50 || lead.p50>lead.p90) return null;
+    summary.leadSeconds={p10:lead.p10,p50:lead.p50,p90:lead.p90};
+  }
+  const ci=r.uncertainty95;
+  if (ci) {
+    const interval = a => a===null || (Array.isArray(a) && a.length===2 &&
+      a.every(v=>Number.isFinite(v) && v>=0 && v<=1) && a[0]<=a[1]);
+    if (r.sessions<2 || ci.method!=='launch-percentile-bootstrap' || ci.draws!==1000 ||
+        !interval(ci.precision) || !interval(ci.recall)) return null;
+    summary.uncertainty95={method:ci.method,draws:ci.draws,precision:ci.precision,recall:ci.recall};
+  }
+  return summary;
 }

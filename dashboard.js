@@ -1,5 +1,5 @@
-import { hasCurrentMap } from './supabase/functions/igso-api/heartbeat.js';
-import {slowdown,signals} from './controls.js?v=2.4';
+import { hasHeartbeat, hasCurrentMap } from './supabase/functions/igso-api/heartbeat.js';
+import {slowdown,signals} from './controls.js?v=gp2-20261209';
 import {crashPanel,playersPanel} from './live-monitor.js?v=connector-243';
 import { invitePanel } from './sharing.js?v=accounts-live-22';
 import { loaderField, modGuide } from './monitoring.js?v=connector-243';
@@ -53,6 +53,22 @@ export function emptyDashboard(servers, selected) {
   return title('Server overview', 'Server readings appear after your Minecraft agent connects.', servers, selected?.id) + `${selected ? `<div class="notice amber"><b>${selected.lastSeen ? "OFFLINE / NO RECENT HEARTBEAT" : "WAITING FOR THE FIRST HEARTBEAT"}</b> · ${selected.lastSeen ? safe(new Date(selected.lastSeen).toLocaleString()) : "Agent has not connected yet"}. Check the server or agent connection.</div>` : ""}<section class="empty-state"><img class="connection-block" src="assets/minecraft/grass-block.png?v=vanilla" width="64" height="67" alt=""><div class="eyebrow">${selected ? 'WAITING FOR REAL TELEMETRY' : 'NO SERVER CONNECTED'}</div><h2>${selected ? safe(selected.name) + ' is waiting for its agent.' : 'Connect your first Minecraft server.'}</h2><p>${selected ? 'The connection has been registered, but no fresh server telemetry is available. Open Agent setup for monitoring availability and installation details.' : 'Install the matching server agent, connect it with a server-specific key, and your real server details will appear here.'}</p><button class="button primary" ${selected ? 'data-tab="Agent setup"' : 'id="first-server"'}>${selected ? 'View agent setup' : 'Set up a connection'} ↗</button><p class="field-hint">No CPU, memory, tick rate, entity count or prediction is shown without a fresh sample from your server.</p></section>`;
 }
 
+// Keep capture age accurate while a slow dashboard request is still in flight.
+export function updateOverviewAge(root,now=Date.now()) {
+  const status=root.querySelector('[data-reading-time]');
+  if (!status) return;
+  const timestamp=status.dataset.readingTime;
+  const interval=Number(status.dataset.readingInterval);
+  const age=now-Date.parse(timestamp);
+  const fresh=Number.isFinite(age) && age>=-5000 && age<3000*interval;
+  const connected=hasHeartbeat(timestamp,interval,now);
+  const label=fresh?'Current telemetry':connected?'Stale telemetry · Connector connected':'Stale telemetry · No recent heartbeat';
+  status.textContent=label+(Number.isFinite(age)?' · '+Math.max(0,Math.floor(age/1000))+' s old':'');
+  status.classList.toggle('amber',!fresh);
+  const forecast=root.querySelector('[data-overview-forecast]');
+  if (forecast) forecast.hidden=!fresh;
+}
+
 export function overview(data, server) {
   const sample = data.telemetry.at(-1);
   if (server && !server.online && sample && Date.now() - server.lastProgressAt < 15000) {
@@ -71,7 +87,7 @@ export function overview(data, server) {
   ];
   if (Number.isFinite(sample.mspt)) cards.push(['Tick time',sample.mspt.toFixed(1),' ms','Average milliseconds per tick']);
   return title(safe(server.name), 'Real telemetry from your connected Minecraft server.', data.servers, server.id) +
-    versionNotice + slowdown(data.prediction?.slowdown) + '<button class="button small" data-tab="Remediation">Review alerts and actions</button>' + `<div class="notice"><span class="live-dot"></span> ONLINE · Agent connected · last sample ${safe(new Date(sample.timestamp).toLocaleTimeString())} · ${sample.players} player${sample.players === 1 ? '' : 's'} online</div><div class="metrics-grid">${cards.map(([name, value, unit, caption]) => `<article class="metric"><label>${name}</label><strong>${value}<small>${unit}</small></strong><small>${safe(caption)}</small></article>`).join('')}</div><div class="two-columns"><section class="panel"><div class="panel-heading"><h2>CPU over time</h2><span class="tag green">REAL TELEMETRY</span></div><div class="telemetry-chart">${telemetryChart(data.telemetry, 'cpu')}</div></section><section class="panel"><div class="panel-heading"><h2>Connection details</h2></div><div class="panel-pad"><dl class="definition-list"><div><dt>Game</dt><dd>Minecraft Java</dd></div><div><dt>Platform</dt><dd>${safe(sample.platform || server.loader)}</dd></div><div><dt>Configured version</dt><dd>${safe(server.minecraftVersion || 'Choose in Settings')}</dd></div><div><dt>Version reported by agent</dt><dd>${safe(sample.minecraftVersion || 'Awaiting a version report')}</dd></div><div><dt>Players</dt><dd>${sample.players}</dd></div><div><dt>Agent sample time</dt><dd>${safe(new Date(sample.timestamp).toLocaleString())}</dd></div><div><dt>Prediction model</dt><dd>Five-minute LSTM</dd></div></dl></div></section></div><section class="panel panel-pad"><h2>Crash risk forecast</h2><p style="margin:14px 0 0">Open Predictions to see the experimental score once five minutes of continuous telemetry are available.</p></section>`;
+    versionNotice + '<div data-overview-forecast hidden>'+slowdown(data.prediction?.slowdown)+'</div>' + '<button class="button small" data-tab="Remediation">Review alerts and actions</button>' + `<div class="notice"><strong data-reading-time="${safe(sample.timestamp)}" data-reading-interval="${Number(sample.intervalSeconds || server.intervalSeconds || 1)}"></strong> · Captured ${safe(new Date(sample.timestamp).toLocaleTimeString())} · ${sample.players} player${sample.players === 1 ? '' : 's'} at capture</div><div class="metrics-grid">${cards.map(([name, value, unit, caption]) => `<article class="metric"><label>${name}</label><strong>${value}<small>${unit}</small></strong><small>${safe(caption)}</small></article>`).join('')}</div><div class="two-columns"><section class="panel"><div class="panel-heading"><h2>CPU over time</h2><span class="tag green">REAL TELEMETRY</span></div><div class="telemetry-chart">${telemetryChart(data.telemetry, 'cpu')}</div></section><section class="panel"><div class="panel-heading"><h2>Connection details</h2></div><div class="panel-pad"><dl class="definition-list"><div><dt>Game</dt><dd>Minecraft Java</dd></div><div><dt>Platform</dt><dd>${safe(sample.platform || server.loader)}</dd></div><div><dt>Configured version</dt><dd>${safe(server.minecraftVersion || 'Choose in Settings')}</dd></div><div><dt>Version reported by agent</dt><dd>${safe(sample.minecraftVersion || 'Awaiting a version report')}</dd></div><div><dt>Players</dt><dd>${sample.players}</dd></div><div><dt>Agent sample time</dt><dd>${safe(new Date(sample.timestamp).toLocaleString())}</dd></div><div><dt>Prediction model</dt><dd>Five-minute LSTM</dd></div></dl></div></section></div><section class="panel panel-pad"><h2>Crash risk forecast</h2><p style="margin:14px 0 0">Open Predictions to see the experimental score once five minutes of continuous telemetry are available.</p></section>`;
 }
 
 export function telemetryChart(rows, metric) {

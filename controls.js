@@ -26,9 +26,26 @@ const field=(name,label,v,min,max)=>'<label>'+label+'<input name="'+name+'" type
 const check=(k,label,v)=>'<label><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'> '+label+'</label>';
 function report(m){
   if(!m)return '';
-  return '<p>Candidate '+safe(m.version)+' · Dataset '+safe(m.dataset)+'</p>'+['validation','test'].map(k=>{
-    const r=m[k];return '<p>'+k+' · '+r.sessions+' launches · '+r.events+' events · Precision '+pct(r.matched/r.warnings)+' · Recall '+pct(r.matched/r.events)+'</p>';
-  }).join('');
+  const names={candidate:'Candidate',trend:'Trend baseline',currentCondition:'Current-condition baseline'};
+  return '<p style="overflow-wrap:anywhere">Candidate '+safe(m.version)+' · Dataset '+safe(m.dataset)+'</p>'+
+    ['validation','test'].map(key=>{
+      const r=m[key];
+      const rows=[['candidate',r], ...Object.entries(r.baselines||{})].map(([name,v])=>{
+        const f1=v.events+v.warnings ? 2*v.matched/(v.events+v.warnings) : null;
+        return '<p><b>'+safe(names[name]||name)+'</b> · Precision '+pct(v.matched/v.warnings)+' · Recall '+
+          pct(v.matched/v.events)+' · F1 '+pct(f1)+'</p>';
+      }).join('');
+      const rates=r.normalHours>0 ? '<p>'+((r.warnings-r.matched)/r.normalHours).toFixed(2)+
+        ' false alerts per eligible normal server-hour.</p>' : '';
+      const lead=r.leadSeconds ? '<p>Warning lead time · 10th percentile '+Math.round(r.leadSeconds.p10)+
+        ' s · Median '+Math.round(r.leadSeconds.p50)+' s · 90th percentile '+Math.round(r.leadSeconds.p90)+' s</p>' : '';
+      const ci=r.uncertainty95;
+      const interval=pair=>pair?pair.map(pct).join('–'):'Unavailable';
+      const uncertainty=ci?'<p>95% intervals across launches · Precision '+interval(ci.precision)+
+        ' · Recall '+interval(ci.recall)+'</p>':(r.sessions===1?'<p>One launch in this split. Between-launch uncertainty is unavailable.</p>':'');
+      return '<h3>'+(key==='validation'?'Validation':'Held-out test')+'</h3><p>'+r.sessions+' launches · '+
+        r.events+' eligible events · '+r.positives+' of '+r.windows+' windows precede an event.</p>'+rows+rates+lead+uncertainty;
+    }).join('');
 }
 export function render(d){
   const p=d.policy,a=d.actions[0],busy=['sent','proposed','unknown','approved'].includes(a?.status);

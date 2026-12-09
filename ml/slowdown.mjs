@@ -1,6 +1,7 @@
 // node ml/slowdown.mjs export1.json export2.json ... > candidate.json
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {evaluateSplit} from './evaluate-slowdown.mjs';
 import {schema,valid,time,continuous,onsets,features,bad,score} from '../supabase/functions/igso-api/slowdown.js';
 const sessions=new Map(),hash=createHash('sha256');
 let server;
@@ -26,7 +27,7 @@ function windows(rows) {
     const f=features(rows.slice(Math.max(0,i-360),i+1));
     if(!f || bad(f.current))continue;
     const future=events.filter(e=>e>t && e<=t+300000);
-    out.push({t,x:f.x,y:+!!future.length,future,seconds:rows[i].intervalSeconds});
+    out.push({t,x:f.x,y:+!!future.length,future,seconds:(t-time(rows[i-1]))/1000});
   }
   return {out,events};
 }
@@ -61,28 +62,8 @@ for(let epoch=0;epoch<200;epoch++){
   m.bias-=.1*b/train.length;
   for(const i of j)m.weights[i]-=.1*(grad[i]/train.length+.001*m.weights[i]);
 }
-function evaluate(set){
-  const data=rows(set),leads=[];
-  let events=0,warnings=0,normalSeconds=0,excluded=0;
-  for(const g of set){
-    let warned=-Infinity,active=false;
-    for(const part of g.parts){
-      const eligible=new Set(part.out.flatMap(r=>r.future)),matched=new Set();
-      events+=eligible.size;excluded+=part.events.length-eligible.size;
-      for(const row of part.out){
-        if(!row.y)normalSeconds+=row.seconds;
-        if(score(row.x,m).score<.8){active=false;continue;}
-        if(active || row.t-warned<300000)continue;
-        active=true;warned=row.t;warnings++;
-        const hit=row.future.find(e=>!matched.has(e));
-        if(hit){matched.add(hit);leads.push((hit-row.t)/1000);}
-      }
-    }
-  }
-  leads.sort((a,b)=>a-b);
-  return {events,excluded,warnings,matched:leads.length,sessions:set.length,windows:data.length,positives:data.filter(x=>x.y).length,
-    precision:warnings?leads.length/warnings:null,recall:events?leads.length/events:null,
-    falseAlertsPerNormalHour:normalSeconds?(warnings-leads.length)*3600/normalSeconds:null,
-    medianLeadSeconds:leads[Math.floor(leads.length/2)]??null,launches:set.map(g=>g.id)};
-}
-console.log(JSON.stringify({...m,training:evaluate(groups),validation:evaluate(validation),test:evaluate(test)},null,2));
+// Check held-out class coverage before reporting results or exporting a promotable candidate.
+rows(validation);
+rows(test);
+console.log(JSON.stringify({...m,training:evaluateSplit(groups,m),validation:evaluateSplit(validation,m),
+  test:evaluateSplit(test,m)},null,2));

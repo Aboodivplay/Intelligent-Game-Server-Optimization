@@ -5,7 +5,8 @@ import {randomUUID} from 'node:crypto';
 import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {forecast,onsets,time,modelValid} from '../supabase/functions/igso-api/slowdown.js';
+import {evaluateSplit} from '../ml/evaluate-slowdown.mjs';
+import {forecast,onsets,time,modelValid,reviewMetrics} from '../supabase/functions/igso-api/slowdown.js';
 const cfg={loader:'Forge',minecraft_version:'1.20.1',threshold:80};
 const t=Date.UTC(2026,0,1);
 const row=(sec,intervalSeconds=1)=>({platform:'Forge',minecraftVersion:'1.20.1',worldSession:'launch',intervalSeconds,
@@ -45,4 +46,34 @@ test('offline lifecycle uses disjoint launches and the serving transform',()=>{
     assert.equal(modelValid({...model,weights:[Infinity]}),false);
     model.test.matched=0;assert.equal(modelValid(model),false);
   }finally{unlinkSync(file);rmdirSync(folder);}
+});
+
+test('slowdown windows use only validated measurements from an identified launch',()=>{
+  const rows=Array.from({length:76},(_,i)=>row(i*4,4));
+  assert.equal(pred(rows).state,'ready');
+  assert.equal(pred(rows.map(r=>({...r,worldSession:undefined}))).state,'collecting');
+  assert.equal(pred([{...row(-4,4),worldSession:'previous',mspt:10000},...rows]).score,pred(rows).score);
+});
+
+test('evaluation counts one warning per episode and compares baselines on identical exposure',()=>{
+  const at = (second,future,high=true) => ({t:second*1000,seconds:5,y:+!!future.length,
+    x:[0,45,0,high?10:0],future:future.map(n=>n*1000)});
+  const part={events:[200000,850000],out:[at(100,[200]),at(105,[200]),at(300,[],false),
+    at(450,[]),at(455,[],false),at(600,[850])]};
+  const set=[{id:'first',parts:[part]},{id:'second',parts:[part]}];
+  const model={threshold:.8,center:[0,0,0,0],scale:[1,1,1,1],weights:[0,0,0,1],bias:-2};
+  const r=evaluateSplit(set,model);
+  assert.equal(r.warnings,4);assert.equal(r.events,4);assert.equal(r.matched,2);
+  assert.equal(reviewMetrics(r).normalHours,r.normalHours);
+  assert.equal(reviewMetrics({...r,leadSeconds:{p10:-1,p50:20,p90:40}}),null);
+  assert.equal(reviewMetrics({...r,uncertainty95:{...r.uncertainty95,precision:[1,.4]}}),null);
+  assert.equal(r.f1,.5);assert.equal(r.precision,.5);assert.equal(r.recall,.5);
+  assert.equal(r.normalHours,60/3600);assert.equal(r.falseAlertsPerNormalHour,120);
+  assert.deepEqual(r.leadSeconds,{p10:100,p50:100,p90:100});
+  assert.deepEqual(r.uncertainty95.recall,[.5,.5]);
+  assert.equal(r.baselines.currentCondition.warnings,0);
+  assert.equal(r.baselines.currentCondition.precision,null);
+  assert.equal(r.baselines.currentCondition.recall,0);
+  assert.equal(r.baselines.trend.windows,r.windows);
+  assert.equal(evaluateSplit(set.slice(0,1),model).uncertainty95,null);
 });

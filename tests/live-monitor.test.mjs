@@ -130,3 +130,47 @@ test('the owner map preserves a correctly sized Xaero tile and rejects malformed
   assert.equal(row({...player,mapSource:'other'}).xaeroPixels,undefined);
   assert.equal(row({...player,heading:999}).heading,undefined);
 });
+
+test('telemetry stores the connector launch ID and accepts legacy untagged requests', async t => {
+  const {registerHooks} = await import('node:module');
+  const saved = [];
+  let handler;
+  const lookup = {select(){return this},eq(){return this},maybeSingle(){return {data:server}}};
+  const db = {
+    from(){return lookup},
+    rpc(name,args){
+      if (name==='igso_deliver_sample') { saved.push(JSON.parse(JSON.stringify(args.reading))); return {data:'accepted'}; }
+      if (name==='igso_save_risk') return {data:null};
+      if (name==='igso_control_step') return {data:{}};
+      throw Error('Unexpected RPC '+name);
+    }
+  };
+  t.mock.method(globalThis.Deno.env,'get',()=>undefined);
+  globalThis.Deno.serve = listener => { handler=listener; };
+  globalThis.fixtureSupabaseClient = () => db;
+  const hooks=registerHooks({resolve(specifier,context,next){
+    if(specifier.startsWith('npm:@supabase/supabase-js@')) {
+      return {shortCircuit:true,url:'data:text/javascript,export const createClient=globalThis.fixtureSupabaseClient'};
+    }
+    return next(specifier,context);
+  }});
+  try {
+    await import('../supabase/functions/igso-api/index.ts');
+    const send = extra => handler(new Request('https://fixture.invalid/igso-api/telemetry',{
+      method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ 'a'.repeat(64)},
+      body:JSON.stringify({serverId:id,sampleId:crypto.randomUUID(),timestamp:new Date(Date.now()-60000).toISOString(),
+        intervalSeconds:2,cpu:25,memory:40,tps:20,mspt:12,entities:10,players:1,minecraftVersion:'26.3',platform:'Fabric',...extra})
+    }));
+    const launch=crypto.randomUUID();
+    assert.equal((await send({worldSession:launch.toUpperCase()})).status,201);
+    assert.equal(saved[0].worldSession,launch);
+    assert.equal((await send({})).status,201);
+    assert.ok(!Object.hasOwn(saved[1],'worldSession'));
+    assert.equal((await send({worldSession:'not-a-launch'})).status,400);
+    assert.equal(saved.length,2);
+  } finally {
+    hooks.deregister();
+    delete globalThis.Deno.serve;
+    delete globalThis.fixtureSupabaseClient;
+  }
+});

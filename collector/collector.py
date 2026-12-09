@@ -28,6 +28,11 @@ def checked_sample(raw, server_id):
     if not isinstance(raw, dict) or raw.get("serverId") != server_id:
         raise ValueError("Wrong server ID")
     sample = {"serverId": server_id, "sampleId": str(UUID(raw["sampleId"]))}
+    session = raw.get("worldSession")
+    if session is not None:
+        if not isinstance(session, str) or not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", session):
+            raise ValueError("Invalid world launch ID")
+        sample["worldSession"] = session.lower()
     timestamp = datetime.fromisoformat(raw["timestamp"].replace("Z", "+00:00"))
     if timestamp.tzinfo is None:
         raise ValueError("Timestamp needs a timezone")

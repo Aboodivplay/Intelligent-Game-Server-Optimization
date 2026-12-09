@@ -89,7 +89,7 @@ export function predictServerRisk(readings, server, now = Date.now()) {
     // End the sequence on reversed time, a long gap, a settings change or an invalid metric.
     if (!Number.isFinite(time) || (recent.length && time >= next) ||
         next-time > interval*1600 + 250 || row.platform !== last.platform ||
-        row.minecraftVersion !== last.minecraftVersion || row.intervalSeconds !== interval ||
+        row.worldSession !== last.worldSession || row.minecraftVersion !== last.minecraftVersion || row.intervalSeconds !== interval ||
         !model.fields.every(key => Number.isFinite(row[key]))) break;
     // Keep the accepted measurement and its parsed time together.
     recent.push({ time, row });

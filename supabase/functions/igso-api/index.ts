@@ -179,7 +179,12 @@ async function modSample(sample:any, server:any, credential:string, origin:strin
       !Number.isFinite(sample.mspt) || sample.mspt<0 || !sample.minecraftVersion) reject('Invalid mod sample or timestamp.');
   const {cpu,memory,tps,entities,players,mspt,memoryUsedMb,memoryMaxMb,minecraftVersion,platform,sampleId,intervalSeconds} = sample;
   const timestamp = new Date(time).toISOString();
-  const reading = {cpu,memory,tps,entities,players,mspt,memoryUsedMb,memoryMaxMb,minecraftVersion,platform,sampleId,intervalSeconds,timestamp};
+  // Older connectors omit the launch ID. Never invent one from timestamps or a server ID.
+  if (sample.worldSession != null && (typeof sample.worldSession !== 'string' || !uuid.test(sample.worldSession))) {
+    reject('Invalid world launch ID.');
+  }
+  const worldSession = sample.worldSession?.toLowerCase();
+  const reading = {worldSession,cpu,memory,tps,entities,players,mspt,memoryUsedMb,memoryMaxMb,minecraftVersion,platform,sampleId,intervalSeconds,timestamp};
   const result = checked(await admin.rpc('igso_deliver_sample',{target:server.id,credential,sample:sampleId,observed:timestamp,seconds:intervalSeconds,reading}));
   if (result==='unauthorized') reject('Invalid agent credentials or loader.',401);
   await saveReading(admin,server,reading,sample.playerMap);

@@ -6,7 +6,7 @@ IGSO helps Minecraft Java server owners track performance, investigate slowdowns
 
 ![Forest panorama from the IGSO dashboard](assets/minecraft/panorama-26-3.webp)
 
-**Published site** · This branch serves GitHub Pages. The checkpoint branch includes additional model review and distance controls.
+**Technical checkpoint** · Try the [isolated simulation](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/demo.html) before connecting a live world. See the [18 requirements](docs/gp2-alignment.md) and [model replay procedure](ml/REVIEW.md).
 
 ## How the system works
 
@@ -44,6 +44,10 @@ A server owner can choose any of the 23 stable Minecraft Java releases from **1.
 In **Minecraft → Settings → Manage player access**, the server owner can create a 24-hour, one-use code for a verified email. The player signs in, opens **Shared servers**, and redeems the code to see the sections the owner selected. The owner can edit or revoke access. This grants read-only dashboard access. Minecraft game admission is controlled by the server’s own allowlist.
 
 The [Forge and Fabric setup](mod-agent/README.md) covers dependency and installation details. Use the [Python/SQLite collector](collector/README.md) for durable local storage and optional forwarding to the hosted dashboard.
+
+## Slowdown alerts and distance changes
+
+Overview and Predictions show a separate five-minute slowdown score from a continuous five-minute window. Remediation lists the alerts, model review, server record downloads and owner decisions. Open the [simulation](demo.html) to practice without connecting a server. Read the [requirements and operator guide](docs/gp2-alignment.md) before enabling changes on Forge 1.20.1.
 
 ## Crash predictions
 

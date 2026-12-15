@@ -1,5 +1,7 @@
 # How IGSO works
 
+Run `/igso code` as a Minecraft operator. Only the player who runs the command receives the clickable code. The server console can also request a code in its private configuration file. Codes last up to ten minutes, with a 60-second cooldown per world. An OP renewing a paired world uses the existing owner’s dashboard connection. A first link created by a guest OP carries metrics only. The LAN host or dedicated console can establish the private owner map.
+
 ## 1. Start with one world
 
 A Minecraft world runs on the host computer. Its Forge or Fabric connector reads measurements after the server ticks. A background sender delivers those measurements to the hosted API. The API authenticates the world, stores the reading, calculates a forecast when enough readings exist, and saves the result. A signed-in owner opens the dashboard to read it. Closing the browser leaves the connector and the scoring path running.
@@ -30,7 +32,7 @@ The optional collector.py accepts local authenticated requests, saves aggregate 
 
 ## 5. Explain exactly who sees an OP
 
-PlayerMap.snapshot runs on the logical server. It omits the integrated host, checks operator status for each remaining player and skips operators on legacy links. A host-paired link may send an operator flag, coordinates, dimension and terrain. Up to 32 cards fit in a snapshot. getChunkNow only reads chunks already loaded. Five chunks per side cover 80 blocks. Four color samples across a chunk give a 20 by 20 pixel image. Unloaded terrain is marked separately. The marker accounts for negative coordinates through a positive modulo.
+PlayerMap.snapshot runs on the logical server. It checks each player’s host and operator status. A host-paired connection includes the integrated host and operators in the private owner view. A host-paired link may send an operator flag, coordinates, dimension and terrain. Each sample carries up to 32 cards. Larger rosters rotate through groups in UUID order. The LAN host has a place on every page of a paired connection. getChunkNow only reads chunks already loaded. Five chunks per side cover 80 blocks. Four color samples across a chunk give a 20 by 20 pixel image. Unloaded terrain is marked separately. The marker accounts for negative coordinates through a positive modulo.
 
 monitoring.ts validates the map shape and accepts an operator flag only under the host-paired policy. igso_save_risk updates a single map row for the server. Both /dashboard and /servers/{id}/monitor select the signed-in owner's server. monitorView checks the viewer ID again before the privileged query. It requires a fresh heartbeat and a map timestamp matching that heartbeat. Stopping the game hides the map after three sampling intervals. The last snapshot can remain stored until replaced or the connection is deleted. Hiding it is a display rule.
 
@@ -60,7 +62,7 @@ For a fresh elevated reading, igso_save_risk checks the owner's preference, send
 
 app.js calls loadDashboard and draws the selected server through dashboard.js. A request counter prevents an older load from replacing a newer view. refreshMonitor polls the active predictions or players panel each second. It verifies that the same user, server and panel are still active when a response arrives. A WeakMap tracks rendered markup so unchanged panels keep their canvas or expanded reports. The browser drops expired positions. It fetches crash history every fifth prediction poll.
 
-sharing.js manages invitations that expire after 24 hours, bind to one verified email and can be redeemed once. The owner can revoke access. A Minecraft allowlist is managed inside the game. In Remediation, clearing the audit list saves a bookmark for the account. New actions still appear and retained records can be shown again. Manual override stores a preference. Automatic server commands remain under development.
+sharing.js manages invitations that expire after 24 hours, bind to one verified email and can be redeemed once. The owner can revoke access. A Minecraft allowlist is managed inside the game. In Remediation, clearing the audit list saves a bookmark for the account. New actions still appear and retained records can be shown again. Manual override cancels proposals and approvals that are awaiting dispatch. See the [GP2 guide](gp2-alignment.md) for the state transitions and model review.
 
 downloads.js and monitoring.js read the catalog and offer one matching JAR or ZIP. targets.json describes 23 Fabric builds and 21 Forge builds. Forge has no entry for 1.20.5 or 1.21.2. build.py picks the compatible metrics and loader callback, adjusts version metadata and compiles the project sources. The ZIP contains the same JAR offered directly. A compile verifies compatibility with the selected dependencies. An actual multiplayer session is needed to check gameplay behavior for a particular mod pack.
 
@@ -70,7 +72,7 @@ Why separate the owner session from the agent key? The owner manages the workspa
 
 Why refresh every second if the model uses a five-second grid? The grid matches training. Its ending time moves forward with each fresh sample. This lets the dashboard update regularly while preserving the temporal spacing learned by the model.
 
-Why could the player count exceed the number of cards? The game counts the local host, the map excludes that host, legacy links omit operators, and the card limit is 32. A missing current snapshot can also temporarily hide cards.
+Why could the player count exceed the number of cards? The game counts all connected players. Legacy links omit the host and operators, and larger rosters rotate through groups of up to 32 cards. A missing current snapshot can also temporarily hide cards.
 
 What should I check if nothing connects? Verify the host profile, matching loader and game version, one installed connector JAR, a ticking world, the correct pairing code and the selected dashboard server. Check the source timestamp before diagnosing the model. A fresh overview with a collecting forecast means the connection works.
 

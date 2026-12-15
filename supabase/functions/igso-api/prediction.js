@@ -89,7 +89,7 @@ export function predictServerRisk(readings, server, now = Date.now()) {
     // End the sequence on reversed time, a long gap, a settings change or an invalid metric.
     if (!Number.isFinite(time) || (recent.length && time >= next) ||
         next-time > interval*1600 + 250 || row.platform !== last.platform ||
-        row.minecraftVersion !== last.minecraftVersion || row.intervalSeconds !== interval ||
+        row.worldSession !== last.worldSession || row.minecraftVersion !== last.minecraftVersion || row.intervalSeconds !== interval ||
         !model.fields.every(key => Number.isFinite(row[key]))) break;
     // Keep the accepted measurement and its parsed time together.
     recent.push({ time, row });
@@ -123,5 +123,9 @@ export function predictServerRisk(readings, server, now = Date.now()) {
   // Convert the owner’s threshold percentage to the scale of the model output.
   const threshold = server.threshold / 100;
   // Store the score, its comparison with the threshold and the source timestamp together.
-  return { ...info, state: 'ready', score, threshold, elevated: score >= threshold, observedAt: last.timestamp };
+  // Compare the score with each signal held at its training mean across the same window.
+  const signals=score>=threshold?model.fields.map((name,i)=>({name,value:last[name],
+    contribution:score-scoreWindow(window.map(r=>({...r,[name]:model.mean[i]})))})).sort((a,b)=>b.contribution-a.contribution):[];
+  return { ...info, state: 'ready', score, threshold, elevated: score >= threshold, observedAt: last.timestamp,
+    generatedAt:new Date(now).toISOString(),interpretation:'Experimental crash score',signals };
 }

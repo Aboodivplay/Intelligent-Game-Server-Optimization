@@ -35,3 +35,14 @@ test('gaps, missing sensors and server changes start a new observation window', 
   const switched=rows.map((r,i)=>i<30?{...r,platform:'Fabric'}:r);
   assert.equal(predictServerRisk(switched,server,now).available,30);
 });
+
+test('a launch boundary resets the forecast even with uninterrupted sample timestamps', () => {
+  const first = 'ac54f9ae-1097-468a-89c7-c533eb4fb3ab';
+  const second = '27d7b457-ff41-4400-8203-a70c56635bba';
+  for (const previous of [first, undefined]) {
+    const rows = windowRows(0).map((r,i) => ({...r,worldSession:i<30 ? previous : second}));
+    const result = predictServerRisk(rows,server,now);
+    assert.equal(result.state,'collecting');
+    assert.equal(result.available,30);
+  }
+});

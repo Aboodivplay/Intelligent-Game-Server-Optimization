@@ -27,7 +27,7 @@ The interval accepts 1 to 5 seconds. Server tick callbacks capture observed TPS,
 
 Install connector 2.4.3 in the host profile and restart Minecraft. Existing worlds reconnect with their saved settings. To renew a link, open Settings → Pair this world on the same dashboard connection.
 
-Server crash reports are reduced to exception types and stack locations. A hard stop may delay delivery until the next launch. On its first accepted sample it logs “IGSO connection established.” The connector registers the private operator command /igso code.
+Server crash reports are reduced to exception types and stack locations. A hard stop may delay delivery until the next launch. On its first accepted sample it logs “IGSO connection established.” The connector registers the private operator command /igso code. A paired Forge 1.20.1 dedicated host can opt into reversible simulation-distance adjustments under Remediation. See the [operator guide](../docs/gp2-alignment.md).
 
 One background worker sends timestamped samples with stable IDs. It retries transport failures, HTTP 408, 429 and 5xx responses after 1, 2, 4 and then 8 seconds. At most 120 samples wait in memory, plus one in flight. When full, the oldest waiting sample is replaced. Outstanding samples are discarded when the server shuts down.
 

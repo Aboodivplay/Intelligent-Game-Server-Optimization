@@ -82,6 +82,34 @@ class CollectorTests(unittest.TestCase):
         self.assertFalse(self.accept(later))
         self.assertEqual(self.store.status(SERVER)["samples"], 2)
 
+    def test_launch_id_survives_queue_restart_and_legacy_samples_stay_untagged(self):
+        launch = str(uuid4())
+        sample = {**reading(), "worldSession": launch.upper()}
+        self.accept(sample)
+        delivered = []
+        def send(payload):
+            delivered.append(json.loads(payload))
+            return 201
+        self.assertEqual(relay_one(Store(self.path), SERVER, send), "next")
+        self.assertEqual(delivered[0]["worldSession"], launch)
+        self.assertNotIn("worldSession", checked_sample(reading(), SERVER)[0])
+        for invalid in ["", "bad-id", 123, {}, launch.replace("-", "")]:
+            with self.assertRaises(ValueError):
+                checked_sample({**reading(), "worldSession": invalid}, SERVER)
+
+    def test_unavailable_sensors_survive_the_relay(self):
+        sample = {**reading(), "cpu": None, "mspt": None}
+        self.accept(sample)
+        delivered = []
+        def send(payload):
+            delivered.append(json.loads(payload))
+            return 201
+        self.assertEqual(relay_one(self.store, SERVER, send), "next")
+        self.assertIsNone(delivered[0]["cpu"])
+        self.assertIsNone(delivered[0]["mspt"])
+        with self.assertRaises(ValueError):
+            checked_sample({**sample, "tps": None}, SERVER)
+
     def test_late_sample_does_not_move_latest_back_and_stale_at_three_intervals(self):
         now = round(time.time(), 3)
         self.accept(reading(now), relay=False)

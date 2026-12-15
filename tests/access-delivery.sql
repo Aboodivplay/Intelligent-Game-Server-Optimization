@@ -73,9 +73,12 @@ begin
   visible := public.igso_observer_view(member_b,server_a);
   perform pg_temp.require(visible->'scopes'='["history"]'::jsonb and jsonb_array_length(visible->'telemetry')=2 and (visible#>>'{telemetry,0,cpu}')::int=5, 'history scope uses chronological source time');
   -- Put an OP position in the private snapshot before granting the observer player access.
-  perform public.igso_save_risk(server_a,newest,'{"state":"collecting"}'::jsonb,'{"hostPaired":true,"players":[{"operator":true,"name":"PrivateOp","x":18734,"y":75,"z":-802}]}'::jsonb,false);
+  perform public.igso_save_risk(server_a,newest,'{"state":"collecting"}'::jsonb,'{"hostPaired":true,"players":[{"host":true,"operator":true,"name":"PrivateOp","x":18734,"y":75,"z":-802}]}'::jsonb,false);
   -- Check that the fixture exists so the exclusion check is meaningful.
   perform pg_temp.require((select snapshot#>>'{players,0,name}'='PrivateOp' from public.igso_live_maps where server_id=server_a), 'private operator fixture stored');
+  update public.igso_invitations set scopes=array['overview','history','players'] where id=invitation;
+  visible := public.igso_observer_view(member_b,server_a);
+  perform pg_temp.require(not (visible ? 'playerMap') and visible::text not like '%PrivateOp%' and visible::text not like '%"x":%' and visible::text not like '%"terrain":%', 'full observer clearance withholds the host map');
   update public.igso_invitations set scopes=array['players'] where id=invitation;
   visible := public.igso_observer_view(member_b,server_a);
   -- A players invitation may expose a count but never the private operator or its coordinates.

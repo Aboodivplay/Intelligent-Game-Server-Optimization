@@ -28,9 +28,9 @@ function minecraftScene() {
 
 function developmentSection() {
   const milestones = [
-    ['Five-minute predictions and alerts', 'Evaluate the saved forecasts against real incidents and test delivery with a verified email sender. Offline retraining, a history view and a review process for new model versions are still in development.'],
-    ['Approval and reversible recovery', 'Let administrators approve or reject a recommended simulation-distance change. Enforce bounds, cooldowns and manual override. Restore the previous setting and record the decision, outcome and before-and-after readings.'],
-    ['Data retention, privacy and exports', 'Verify scheduled expiry after 30 days for telemetry, predictions and alerts and 90 days for audits. Complete activity and prediction exports, validate player-data consent and permissions, and label prerecorded demonstrations separately from live readings.'],
+    ['Five-minute predictions and alerts', 'Evaluate the saved forecasts against real incidents and test delivery with a verified email sender. Compare the trend baseline with a reviewed model on independent world launches.'],
+    ['Approval and reversible recovery', 'Record a full decision, game update and restoration on a dedicated Forge 1.20.1 server. Confirm the measured result in the action export.'],
+    ['Data retention, privacy and exports', 'Review the scheduled expiry log. Demonstrate the host and observer views in a multiplayer session and document player consent.'],
     ['Evaluation on a real server', 'Measure five-minute event precision and recall against the 80% targets, CPU overhead against the five-percentage-point limit and update latency against the 95%-within-two-seconds target. Record an eight-hour run, a 60-second outage, recovery within 30 seconds and the interaction count for reaching an alert or action.'],
   ];
   return `<section id="development" class="development section-width section-block" aria-labelledby="development-title">

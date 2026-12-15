@@ -93,3 +93,20 @@ export function evaluateSplit(set, model) {
     }
   };
 }
+
+// Compare alert thresholds on validation launches before opening the test results.
+export function reviewThresholds(validation, model){ // # Accept validation sessions only so the test data cannot influence the choice.
+  const scores=new Map(); // # Store one score for each validation window.
+  for(const launch of validation)for(const part of launch.parts)for(const row of part.out){ // # Visit only eligible windows.
+    scores.set(row,score(row.x,model).score); // # Compute each score once for the full sweep.
+  } // # Finish building the score lookup.
+  const results=[]; // # Keep every setting, including those with no alerts.
+  for(let percent=50;percent<=99;percent++){ // # Try every whole percentage allowed by the dashboard.
+    const r=summarize(validation,row=>scores.get(row)>=percent/100); // # Apply the same episode and cooldown rules used during evaluation.
+    const {events,warnings,matched,precision,recall,f1,medianLeadSeconds,falseAlertsPerNormalHour}=r; // # Record detection quality and warning cost.
+    results.push({percent,events,warnings,matched,precision,recall,f1,medianLeadSeconds,falseAlertsPerNormalHour}); // # Save this setting for comparison.
+  } // # Finish evaluating the range.
+  const passing=results.filter(r=>r.precision>=.8 && r.recall>=.8); // # Require both GP2 goals and reject undefined metrics.
+  passing.sort((a,b)=>b.f1-a.f1 || Math.abs(a.percent-80)-Math.abs(b.percent-80) || b.percent-a.percent); // # Prefer F1, then closeness to 80%, then the higher threshold.
+  return {suggestedPercent:passing[0]?.percent??null,results}; // # Never suggest a threshold when none qualifies.
+} // # End the validation comparison.

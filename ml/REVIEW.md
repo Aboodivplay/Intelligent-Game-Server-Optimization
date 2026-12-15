@@ -15,3 +15,17 @@ Use a UTF-8 shell such as Command Prompt on Windows. Save the original exports i
 4. Restore the trend baseline to withdraw a model. Check automatic mode separately after switching. Retain the review output with the dataset version.
 
 Run `node --test tests/slowdown.test.mjs` for a synthetic rehearsal. The SQL in [model-promotion.sql](../tests/model-promotion.sql) tests owner selection, version mismatch and restoration in a rolled-back fixture. Neither test measures field accuracy.
+
+## Compare alert settings
+
+Run the following command with the same exports in the same order.
+
+```sh
+node ml/slowdown.mjs --thresholds first.json second.json third.json > threshold-review.json
+```
+
+The report compares 50% through 99% on the validation launches. A setting needs at least 80% precision and 80% recall. Among qualifying settings, the highest F1 wins. Ties favor the setting closest to 80%, then the higher threshold. A null suggestion means no setting qualified.
+
+Check the suggested setting once on the separate test launches. Compare the warning lead time and false alerts per normal hour against the trend rule. If precision or recall is missing, or either falls below 80%, collect new launches before drawing conclusions. Avoid tuning against the same test results again.
+
+The report is advisory. It does not update the dashboard or promote a model. Automatic intervention still requires the fixed 80% threshold.

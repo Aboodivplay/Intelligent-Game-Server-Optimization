@@ -1,3 +1,4 @@
+import {receiptMessage} from './live-checks.js'; // # Give the owner a readable explanation of the latest result.
 import { recordsCsv } from './record-export.js';
 import {api,escapeHtml as safe,download} from './api.js?v=accounts-live-22';
 
@@ -56,6 +57,7 @@ export function render(d){
     !d.eligible?'Check cooldown, bounds, version and sample interval.':'Ready for review.';
   return '<section class="panel panel-pad"><span class="tag">OWNER REVIEW · LIVE</span><h2>Simulation distance</h2><p>'+hint+'</p>'+
     '<p>Last observed '+(p.distance??'—')+' chunks · '+stamp(p.observed)+' · '+p.gap_count+' sampling gaps</p>'+
+    '<p role="status"><strong>'+safe(receiptMessage(a))+'</strong></p>'+ // # Separate approval from confirmation in the game.
     '<p>Changes last for this launch. Restarting reloads server.properties. Override cancels changes awaiting dispatch. A sent change may still finish.</p>'+
     '<div class="actions">'+btn('reduce','Propose one chunk less',d.eligible&&!busy&&!p.restore&&p.distance>p.lo)+btn('restore','Propose restoration',d.eligible&&!busy&&p.restore!=null)+btn('view','Refresh')+'</div>'+
     (a?'<h3>Request #'+a.id+' · '+a.status+'</h3><p>'+a.before_value+' → '+a.requested+' chunks · Observed result '+(a.actual??'—')+' · Expires '+stamp(a.expires)+'</p>':'')+
@@ -76,7 +78,14 @@ export function render(d){
 export async function mount(root,id){
   if(!root||!id)return;
   const path='/servers/'+encodeURIComponent(id);
-  let d,busy=false,timer;
+  let d,busy=false,timer,expiry; // # Keep the expiry clock separate from the polling clock.
+  function expireButtons(){ // # Stop changes when a slow connection leaves the last policy on screen.
+    if(!root.isConnected||!d)return; // # Ignore a panel that has been closed or reset.
+    for(const button of view.querySelectorAll('[data-op=approve],[data-op=reduce],[data-op=restore]')){ // # Only lock changes that require current readings.
+      button.disabled=true; // # Keep rejection and refresh available to the owner.
+    } // # Finish locking the three distance actions.
+    msg.textContent='Reading expired. Refresh to check the current distance.'; // # Explain why approval is unavailable.
+  } // # End the independent expiry check.
   root.style.overflowWrap='anywhere';
   root.innerHTML='<p role="status">Loading controls…</p><div></div>';
   const [msg,view]=root.children;
@@ -112,21 +121,33 @@ export async function mount(root,id){
       if(!root.isConnected)return;
       if(!data.policy)throw Error('Control policy unavailable.');
       d=data;view.innerHTML=render(d);
+      clearTimeout(expiry); // # Retire the previous reading's timer after a successful refresh.
+      if(d.eligible && d.policy.observed){ // # Only currently actionable requests need an expiry timer.
+        const remaining=Date.parse(d.policy.observed)+3000*(d.policy.cadence||1)-Date.now(); // # Match the three-interval freshness rule.
+        if(remaining>0)expiry=setTimeout(expireButtons,remaining); // # Expire the controls even if the next request stalls.
+        else expireButtons(); // # A late response cannot renew an old permission.
+      } // # End the policy freshness check.
       view.querySelector('#bounds').onsubmit=e=>{
         e.preventDefault();const form=e.currentTarget;
         const v=Object.fromEntries(['lo','hi','cadence','cooldown'].map(k=>[k,Number(form.elements[k].value)]));
         run('policy',{...v,enabled:form.elements.enabled.checked,automatic:form.elements.automatic.checked});
       };
       if(op!=='view')msg.textContent='Saved. Check the request status for its result.';
-    }catch(e){msg.textContent=e.message;if(!d)view.innerHTML=btn('view','Retry');}
+    }catch(e){ // # Handle failed reads and uncertain writes without resending an action.
+      msg.textContent=e.message; // # Explain the problem above the controls.
+      if(op==='view'||!d||!['csv','json','candidate'].includes(op)){ // # Leave file selection errors editable.
+        d=null; // # Forget the last policy so a retry cannot reuse an old approval.
+        view.innerHTML='<p>Refresh to check the latest decision before continuing.</p>'+btn('view','Retry'); // # Offer a read-only retry.
+      } // # End the recovery view.
+    } // # Finish handling the error.
     finally{
       busy=false;
       function refresh(){
         if(!root.isConnected)return;
-        if(document.hidden||root.querySelector('details[open],:focus-visible')){timer=setTimeout(refresh,3000);return;}
+        if(document.hidden||root.querySelector('details[open],:focus-visible')){timer=setTimeout(refresh,3000);return;} // # Preserve an owner's unfinished edits while the expiry check stays active.
         run('view');
       }
-      if(d)timer=setTimeout(refresh,3000);
+      if(d)timer=setTimeout(refresh,d.eligible?1500:3000); // # Refresh active decisions before a one-second feed goes stale.
     }
   }
   view.onclick=e=>{const b=e.target.closest('[data-op]');if(b)run(b.dataset.op);};

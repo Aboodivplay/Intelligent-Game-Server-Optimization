@@ -1,11 +1,12 @@
 // node ml/slowdown.mjs export1.json export2.json ... > candidate.json
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {evaluateSplit} from './evaluate-slowdown.mjs';
+import {evaluateSplit,reviewThresholds} from './evaluate-slowdown.mjs'; // # Share the episode scoring rules between evaluation and threshold review.
 import {schema,valid,time,continuous,onsets,features,bad,score} from '../supabase/functions/igso-api/slowdown.js';
 const sessions=new Map(),hash=createHash('sha256');
 let server;
-for(const name of process.argv.slice(2)){
+const review=process.argv[2]==='--thresholds'; // # Choose an advisory report or the standard model export.
+for(const name of process.argv.slice(review?3:2)){ // # Skip the optional flag and read only the supplied files.
   const bytes=readFileSync(name),d=JSON.parse(bytes);
   hash.update(bytes).update('\0');
   server??=d.serverId;
@@ -64,6 +65,12 @@ for(let epoch=0;epoch<200;epoch++){
 }
 // Check held-out class coverage before reporting results or exporting a promotable candidate.
 rows(validation);
-rows(test);
-console.log(JSON.stringify({...m,training:evaluateSplit(groups,m),validation:evaluateSplit(validation,m),
-  test:evaluateSplit(test,m)},null,2));
+if(review){ // # Produce an advisory report without inspecting test metrics.
+  const comparison=reviewThresholds(validation,m); // # Select the alert level from validation launches only.
+  const heldOut=comparison.suggestedPercent===null?null:evaluateSplit(test,{...m,threshold:comparison.suggestedPercent/100}); // # Evaluate the locked choice once on the untouched launches.
+  console.log(JSON.stringify({dataset:m.dataset,serverId:server,validationLaunches:validation.map(g=>g.id),...comparison,heldOut},null,2)); // # Identify the dataset and show the independent result.
+}else{ // # Keep deployment at the original fixed 80% setting.
+  rows(test); // # Check both classes are represented before exporting a candidate.
+  console.log(JSON.stringify({...m,training:evaluateSplit(groups,m),validation:evaluateSplit(validation,m), // # Export the training and validation evidence.
+    test:evaluateSplit(test,m)},null,2)); // # Include test performance at the fixed deployment threshold.
+} // # End the standard model export.

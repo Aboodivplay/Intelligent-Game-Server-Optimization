@@ -48,3 +48,22 @@ After the cooldown, propose and approve restoration. The default wait is 300 sec
 Check [GitHub Actions](https://github.com/Aboodivplay/Intelligent-Game-Server-Optimization/actions) for the exact revision. Run the tests in tests/control-cycle.sql and tests/automatic-policy.sql in a disposable database with the migrations installed. Their fixtures roll back. The Java test uses the game test server’s player list. The browser tests use simulated service responses. The hosted retention job is igso-record-retention. Review its last execution in cron.job_run_details.
 
 Field acceptance still requires a recorded owner and observer session, a dedicated Forge action receipt followed by restoration, measured CPU overhead within five percentage points, 95% of eligible updates available within two seconds, and an eight-hour run including a 60-second outage with recovery within 30 seconds. Evaluate five-minute event precision and recall on independent real sessions. The target for each is 80%. Document warning lead time and false alerts. A successful build supplies no field accuracy estimate.
+
+## Checkpoint results · 15 December 2026
+
+| Check | What happened | What remains |
+| --- | --- | --- |
+| FR02 and FR11 | The offline [threshold review](../ml/REVIEW.md) compared 50 settings on generated data. A quiet run returned no recommendation. | Collect separate launches and measure precision, recall, false alarms and lead time. Confirm notifications with an opted-in owner. |
+| FR14 and FR17 | The database accepted an owner decision, cancelled a pending change on override and processed simulated receipts for 8 → 7 → 8 chunks. The dashboard now distinguishes a sent request from a confirmed change. | Record the same sequence on a paired dedicated Forge 1.20.1 server through the hosted API. |
+| FR16 | Scores expire after three sample intervals. A failed control refresh removes the old action buttons. A read-only retry retrieves the latest decision. | Observe a long-running live connection, including a restart and an outage. |
+
+### Non-functional checks
+
+| Target | Evidence | Field status |
+| --- | --- | --- |
+| Recover within 30 seconds after a 60-second outage | A local HTTP and SQLite run restarted the worker after 30 seconds. The queue peaked at 30 of 40. All 30 readings arrived in order within 1.11 seconds of recovery. | Local pass. Repeat with the hosted service. |
+| Eight hours of operation | An accelerated replay covered 14,400 generated readings at two-second intervals with no missing or duplicate IDs. | Eight hours of elapsed live operation still needed. |
+| 95% of eligible readings available within two seconds | No matched capture and display timestamps were available. | Synchronize clocks, match sample IDs and count missing eligible updates as late. Divide on-time updates by all eligible updates. |
+| At most five percentage points of CPU overhead | A server CPU reading alone cannot measure connector overhead. | Compare mean process CPU with and without the connector on the same world, hardware and workload after warm-up. |
+| Access and privacy | Database checks denied unauthorized control access and refused the wrong model version. Fixtures were rolled back. | Review the same world as owner and as an invited reader. Verify coordinates and map data are absent from the reader response. |
+| Compatibility | Archive checks matched all 44 compiled connectors to the corresponding ZIP downloads. | Verify gameplay on the selected executable and loader. An archive check does not launch a game. |

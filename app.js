@@ -1,5 +1,6 @@
 import { hasHeartbeat, hasCurrentMap } from './supabase/functions/igso-api/heartbeat.js';
-import {mount} from './controls.js?v=gp2-export1';
+import {mount} from './controls.js?v=gp2-review2'; // # Load the owner controls with the receipt display.
+import {currentForecast} from './live-checks.js'; // # Use the sample clock even during a slow network request.
 import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=connector-243';
 import { pairWorld } from './pairing.js?v=connector-243';
 import { manageInvites, bindShared, sharedPage } from './sharing.js?v=gp2-export1';
@@ -639,6 +640,13 @@ async function refreshMonitor() {
   const panel = document.querySelector(predicting ? '#live-risk' : '#live-player-map');
   // Ignore a view that has not finished rendering for this server.
   if (!panel || loadedServerId !== id) return;
+  if(predicting && dashboard.prediction){ // # Check the cached data before waiting for the network.
+    const checked=currentForecast(dashboard.prediction,selectedServer()?.intervalSeconds); // # Use the world's sampling period.
+    if(checked!==dashboard.prediction){ // # Redraw only when a score has just expired.
+      dashboard.prediction=checked; // # Prevent navigation from restoring a stale value.
+      updatePanel(panel,forecastPanel(checked,selectedServer())); // # Show the waiting card until fresh data arrives.
+    } // # End the expiry update.
+  } // # Finish checking the predictions tab.
   // Expire private cards even if a previous fetch is taking too long.
   // Use the last accepted sample time to decide whether coordinates are current.
   if (!predicting && dashboard.playerMap && !hasCurrentMap(dashboard.observedAt)) {
@@ -660,11 +668,12 @@ async function refreshMonitor() {
     const live = await api('/servers/' + encodeURIComponent(id) + '/monitor' + (reports ? '?reports=1' : ''));
     // Never place a previous world's response into a new view.
     if (!current()) return;
-    notifyEpisode(id,live.warning);
+    dashboard.prediction=currentForecast(live.prediction,selectedServer()?.intervalSeconds); // # Reject responses delayed in transit.
+    if(dashboard.prediction?.slowdown?.state==='ready') notifyEpisode(id,live.warning); // # Avoid notifying the owner about a stale forecast.
     // Predictions display the score computed at ingestion time.
     if (predicting) {
       // Replace the forecast card only when the reading changes.
-      updatePanel(panel, forecastPanel(live.prediction, selectedServer()));
+      updatePanel(panel, forecastPanel(dashboard.prediction, selectedServer())); // # Render only the checked response.
       // Preserve the previous history between report requests.
       if (reports) updatePanel(document.querySelector('#crash-reports'), crashPanel(live));
     } else {
@@ -680,6 +689,7 @@ async function refreshMonitor() {
     if (!current()) return;
     // Clear cached positions immediately when the request fails.
     dashboard.playerMap = null;
+    dashboard.prediction={state:'offline'}; // # Clear cached scores on failure as well as map positions.
     // Return to the access screen when sign-in or verification is required.
     if (error.status === 401 || error.code === 'mfa_required') return showWorkspaceError(error);
     // Remove stale content while the next poll retries.

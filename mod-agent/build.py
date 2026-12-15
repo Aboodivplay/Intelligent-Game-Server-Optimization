@@ -44,6 +44,24 @@ def fetch(url):
             time.sleep(2 ** attempt)
 
 
+def build_connector(gradle, folder):  # Retry a rate-limited dependency download without changing the Minecraft version.
+    command = [str(gradle), "--no-daemon", "build"]  # Use the selected Gradle toolchain on every attempt.
+    for attempt in range(3):  # Allow the original build and at most two retries.
+        limited = False  # Check each attempt independently.
+        with subprocess.Popen(command, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:  # Stream both Gradle logs in order.
+            for line in process.stdout:  # Read one line at a time to avoid storing a large build log.
+                print(line.decode("utf-8", errors="replace").rstrip(), flush=True)  # Keep the original failure visible in GitHub Actions.
+                if b"Received status code 429" in line or b"429 Too Many Requests" in line:  # Recognize the repository rate limit.
+                    limited = True  # Remember that Gradle could not fetch a dependency.
+        if process.returncode == 0:  # Gradle may have recovered on its own.
+            return  # Continue with the game checks and packaging.
+        if not limited or attempt == 2:  # Stop on ordinary failures or after exhausting the retry budget.
+            raise subprocess.CalledProcessError(process.returncode, command)  # Prevent a failed build from publishing a package.
+        delay = 60 * (2 ** attempt) + os.urandom(1)[0] % 30  # Space out retries from different Minecraft versions.
+        print(f"Dependency server returned HTTP 429. Retrying in {delay} seconds.", flush=True)  # Explain the pause.
+        time.sleep(delay)  # Reuse the same workspace and Gradle cache after the wait.
+
+
 def fabric_api_version():
     # Maven's version suffix identifies the Minecraft release, including short-lived patches.
     xml = fetch("https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml")
@@ -171,7 +189,7 @@ tasks.withType(JavaCompile).configureEach {{ options.release = {java_version} }}
         gradle = shutil.which("gradle")
         if not gradle:
             parser.error("Install Gradle 9.8.2 and add it to PATH for Fabric builds.")
-    subprocess.run([str(gradle), "--no-daemon", "build"], cwd=root, check=True)
+    build_connector(gradle, root)  # Build before running any world checks.
 
     if args.world_check:
         if forge or game != "26.3":

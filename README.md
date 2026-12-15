@@ -1,8 +1,39 @@
 # Intelligent Game Server Optimization
 
-Run `/igso code` as a Minecraft operator. Only the player who runs the command receives the clickable code. The server console can also request a code in its private configuration file. Codes last up to ten minutes, with a 60-second cooldown per world. An OP renewing a paired world uses the existing owner’s dashboard connection. A first link created by a guest OP carries metrics only. The LAN host or dedicated console can establish the private owner map.
+IGSO helps Minecraft Java server owners track performance, investigate slowdowns and review crash forecasts. Developed at the University of Petra.
 
-Install the matching Forge or Fabric JAR in the launcher profile or dedicated server that hosts the world. For an existing connection, replace the older IGSO JAR, restart Minecraft and reopen the same world. The connector keeps its saved pairing. For a new connection, run `/igso code` as an operator, then enter the private reply in **Connect server → Pair with code**. To renew an existing connection, use **Settings → Pair this world**. The website runs on GitHub Pages. Supabase handles accounts, telemetry storage and the workspace API.
+[Open dashboard](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/) · [Download connector](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/downloads.html) · [Technical checkpoint](https://github.com/Aboodivplay/Intelligent-Game-Server-Optimization/tree/gp2-controls)
+
+![Forest panorama from the IGSO dashboard](assets/minecraft/panorama-26-3.webp)
+
+**Technical checkpoint** · Open [demo.html](demo.html) locally for an isolated simulation. The public site runs a separate revision. See the [18 requirements](docs/gp2-alignment.md) and [model replay procedure](ml/REVIEW.md).
+
+## How the system works
+
+```mermaid
+flowchart TD
+    M[Forge or Fabric connector] -->|Direct samples| A[Supabase Edge API]
+    M -->|Optional relay| C[Python and SQLite]
+    C -->|Queued samples| A
+    A <-->|Store and retrieve records| D[(PostgreSQL)]
+    A <-->|Measurements and scores| F[Forecast models]
+    B[Browser dashboard] <-->|Authenticated requests| A
+```
+
+| Area | Start here |
+| --- | --- |
+| Dashboard | [Entry page](index.html) · [Navigation](app.js) · [Panels](dashboard.js) |
+| Minecraft | [Connector setup](mod-agent/README.md) · [Local collector](collector/README.md) |
+| Backend | [Request handler](supabase/functions/igso-api/index.ts) · [Migrations](supabase/migrations/) |
+| Evaluation | [Model notes](ml/README.md) · [Tests](tests/) |
+
+## Connect a world
+
+1. Install the matching Forge or Fabric JAR on the host. To upgrade, replace the old JAR, restart Minecraft and reopen the same world. The connector keeps its pairing.
+2. Run `/igso code` as an operator. Only the caller receives the reply. The dedicated console can request a code in its private configuration file. Codes last up to ten minutes. Wait 60 seconds between requests.
+3. Select **Connect server → Pair with code**. For an existing connection, choose **Settings → Pair this world**. An OP renewing a link keeps the existing dashboard owner.
+
+A guest operator’s first link carries metrics only. The LAN host or dedicated console can establish the private owner map.
 
 On a LAN world, enable Xaero’s World Map in the host profile and explore the surface. The owner’s Live players view reads that world’s saved terrain and shows current player positions. Uncharted areas stay transparent. Dedicated servers can report coordinates without a client terrain cache.
 

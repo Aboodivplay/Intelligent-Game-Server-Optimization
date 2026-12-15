@@ -44,6 +44,19 @@ test('offline lifecycle uses disjoint launches and the serving transform',()=>{
     assert.equal(model.training.sessions,3);assert.equal(model.test.events,1);assert.ok(modelValid(model));
     assert.equal(pred(samples.slice(0,265),0,model).elevated,true);
     assert.equal(modelValid({...model,weights:[Infinity]}),false);
+    const report=join(folder,'candidate.json'); // # Keep the report separate from the original telemetry.
+    const verify=()=>execFileSync(process.execPath,['ml/verify-candidate.mjs',report,file],{stdio:'pipe'}); // # Replay the same five launches for each check.
+    try{ // # Always remove the temporary candidate after testing.
+      writeFileSync(report,JSON.stringify(model)); // # Write the unmodified trainer output.
+      const review=JSON.parse(verify()); // # Read the independently reconstructed version and evaluation.
+      assert.equal(review.dataset,model.dataset); // # Match the original dataset hash.
+      assert.match(review.version,/^logistic-[a-f0-9]{64}$/); // # Confirm the API version format.
+      writeFileSync(report,JSON.stringify({...model,bias:model.bias+1})); // # Alter a learned parameter without changing the report.
+      assert.throws(verify,/Replay mismatch/); // # Reject a candidate with a forged bias.
+      writeFileSync(report,JSON.stringify(model)); // # Restore the untouched candidate.
+      writeFileSync(file,JSON.stringify({serverId,samples})+' '); // # Change the dataset bytes without changing its measurements.
+      assert.throws(verify,/Replay mismatch/); // # Reject a different dataset version.
+    }finally{unlinkSync(report);} // # Delete the test report even after a failed assertion.
     model.test.matched=0;assert.equal(modelValid(model),false);
   }finally{unlinkSync(file);rmdirSync(folder);}
 });

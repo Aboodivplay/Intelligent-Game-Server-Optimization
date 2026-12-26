@@ -9,3 +9,4 @@ function show(state){
 for(const [id,state] of Object.entries({approve:'applied',reject:'rejected',restore:'restored',reset:'proposed'}))
   el(id).onclick=()=>show(state);
 show('proposed');
+// ○ Supporting | Change simulated values locally for the standalone demonstration.

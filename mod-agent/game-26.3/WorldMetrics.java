@@ -18,3 +18,4 @@ final class WorldMetrics {
         return count;
     }
 }
+// ○ Supporting | Provide the version-specific measurements for newer Minecraft builds.

@@ -7,3 +7,4 @@ export function recordsCsv(rows, columns = Object.keys(rows[0] || {})) {
   }
   return [columns.join(','),...rows.map(row=>columns.map(key=>cell(row[key])).join(','))].join('\r\n');
 }
+// ○ Supporting | Convert records to CSV and escape special characters in cells.

@@ -14,3 +14,4 @@ public final class ForgeMonitor {
         ServerStoppedEvent.BUS.addListener(event -> link.onStop());
     }
 }
+// ○ Supporting | Connect the newer Forge event API to WorldLink.

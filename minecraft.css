@@ -181,3 +181,4 @@
 .player-maps figcaption { font-size: .8rem; }
 .igso-chunks { width: min(100%, 20rem); margin: 0 0 .25rem; background: repeating-conic-gradient(#39454a 0% 25%, #4f5d61 0% 50%) 0 0 / 12px 12px; }
 .igso-chunks i.direction-marker { width: 12px; height: 15px; background: #ff6852; border: 0; border-radius: 0; clip-path: polygon(50% 0,100% 100%,50% 73%,0 100%); }
+/* ○ Supporting | Style the Minecraft workspace, including its colors, type and panels. */

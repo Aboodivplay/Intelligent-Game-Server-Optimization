@@ -7,3 +7,4 @@ export const minecraftVersions = [
 ];
 
 export const minecraftLoaders = ['Forge', 'Fabric'];
+// ○ Supporting | List permitted loader and version choices for server configuration.

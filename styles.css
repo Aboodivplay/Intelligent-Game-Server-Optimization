@@ -275,3 +275,4 @@ button.supported-game:hover, button.supported-game:focus-visible { border-color:
 .invite-entry strong, .invite-code { display: block; overflow-wrap: anywhere; }
 .invite-code { user-select: all; margin: 18px 0; font-size: 1.05rem; }
 #modal fieldset { border: 1px solid var(--border); margin: 12px 0; padding: 8px 12px; }
+/* ○ Supporting | Define common typography, layout, form controls and responsive rules. */

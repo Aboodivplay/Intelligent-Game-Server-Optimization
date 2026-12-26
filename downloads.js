@@ -28,3 +28,4 @@ function showDownload() {
 loader.addEventListener('change', showDownload);
 version.addEventListener('change', showDownload);
 showDownload();
+// ○ Supporting | Match the selected game and loader to a connector download.

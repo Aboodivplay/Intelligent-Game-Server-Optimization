@@ -14,3 +14,4 @@ public final class FabricMonitor implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> link.onStop());
     }
 }
+// ○ Supporting | Connect Fabric lifecycle events to the shared WorldLink logic.

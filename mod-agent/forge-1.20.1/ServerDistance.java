@@ -11,3 +11,4 @@ final class ServerDistance {
         if (server.isDedicatedServer()) server.getPlayerList().setSimulationDistance(value);
     }
 }
+// ◆ Feature | Read and apply simulation distance on the supported Forge server.

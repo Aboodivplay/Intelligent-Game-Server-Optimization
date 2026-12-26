@@ -120,3 +120,4 @@ final class CrashReports implements AutoCloseable {
         last.start();
     }
 }
+// ◆ Feature | Find crash reports and prepare a limited excerpt for the owner.

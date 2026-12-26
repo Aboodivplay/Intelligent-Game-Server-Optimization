@@ -273,3 +273,4 @@ export async function verifyAuthenticator(id, code) {
   acceptSession(result,true);
   return publicUser(result.user);
 }
+// ◆ Feature | Manage sign-in, saved sessions, token renewal and account recovery.

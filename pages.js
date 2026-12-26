@@ -136,3 +136,4 @@ export function passwordChangePage() {
       <button class="button primary full" type="submit">Save new password</button>
     </form>`);
 }
+// ◆ Feature | Render public screens including navigation and sign-in forms.

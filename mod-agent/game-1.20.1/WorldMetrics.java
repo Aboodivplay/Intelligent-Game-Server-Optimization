@@ -18,3 +18,4 @@ final class WorldMetrics {
         return count;
     }
 }
+// ◆ Feature | Read tick duration and entity counts through the Minecraft 1.20.1 API.

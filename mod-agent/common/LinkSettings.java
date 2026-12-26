@@ -47,3 +47,4 @@ final class LinkSettings {
         return endpoint;
     }
 }
+// ◆ Feature | Read and store the connector settings used by WorldLink.

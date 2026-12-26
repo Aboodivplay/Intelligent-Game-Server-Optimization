@@ -262,3 +262,4 @@ final class WorldPairing implements AutoCloseable {
 
     @Override public void close() { worker.shutdownNow(); }
 }
+// ◆ Feature | Manage private pairing codes, cooldowns and the credentials for a linked world.

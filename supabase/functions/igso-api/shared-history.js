@@ -16,3 +16,4 @@ export async function sharedHistoryExport(db, member, serverId, hours, now = Dat
   const rows = data.server.readings;
   return {rows:rows.slice(0,300),truncated:rows.length>300};
 }
+// ◆ Feature | Limit history exports to the invited reader’s permitted data.

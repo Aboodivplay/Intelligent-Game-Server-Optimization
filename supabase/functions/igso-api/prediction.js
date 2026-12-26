@@ -129,3 +129,4 @@ export function predictServerRisk(readings, server, now = Date.now()) {
   return { ...info, state: 'ready', score, threshold, elevated: score >= threshold, observedAt: last.timestamp,
     generatedAt:new Date(now).toISOString(),interpretation:'Experimental crash score',signals };
 }
+// ◆ Feature | Run the crash LSTM and measure how each input changes the score.

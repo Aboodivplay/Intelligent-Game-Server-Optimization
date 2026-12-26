@@ -27,3 +27,4 @@ export function receiptMessage(action){ // # Translate the latest decision into 
   }; // # End the list of known results.
   return messages[action.status] ?? 'Check the reported value in Minecraft.'; // # Treat unfamiliar outcomes cautiously.
 } // # End the receipt explanation.
+// ◆ Feature | Hide stale scores and translate action receipts into readable outcomes.

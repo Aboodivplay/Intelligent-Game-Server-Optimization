@@ -14,3 +14,4 @@ if(payload!==JSON.stringify(replay)) throw Error('Replay mismatch: check input o
 if(!modelValid(candidate) || candidate.threshold!==0.8) throw Error('Model quality gate failed'); // # Require the configured evaluation floor.
 const version='logistic-'+createHash('sha256').update(payload).digest('hex'); // # Calculate the version the API would assign.
 console.log(JSON.stringify({version,dataset:candidate.dataset,serverId:candidate.serverId,validation:candidate.validation,test:candidate.test},null,2)); // # Show the evidence for manual owner review.
+// ◆ Feature | Reproduce a candidate from the original exports before promoting it.

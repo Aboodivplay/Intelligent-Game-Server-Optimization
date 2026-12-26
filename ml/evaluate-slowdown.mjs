@@ -110,3 +110,4 @@ export function reviewThresholds(validation, model){ // # Accept validation sess
   passing.sort((a,b)=>b.f1-a.f1 || Math.abs(a.percent-80)-Math.abs(b.percent-80) || b.percent-a.percent); // # Prefer F1, then closeness to 80%, then the higher threshold.
   return {suggestedPercent:passing[0]?.percent??null,results}; // # Never suggest a threshold when none qualifies.
 } // # End the validation comparison.
+// ◆ Feature | Compare alerts against real slowdown onsets and report precision, recall and lead time.

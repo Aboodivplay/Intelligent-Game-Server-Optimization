@@ -153,3 +153,4 @@ export async function mount(root,id){
   view.onclick=e=>{const b=e.target.closest('[data-op]');if(b)run(b.dataset.op);};
   await run('view');
 }
+// ◆ Feature | Render the remediation panel and submit owner decisions for review or execution.

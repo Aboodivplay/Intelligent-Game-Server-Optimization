@@ -59,3 +59,4 @@ export function pairWorld({ server, showModal, manual, connected }) {
     } finally { button.disabled = false; }
   };
 }
+// ◆ Feature | Submit the pairing code from the dashboard and refresh the linked world.

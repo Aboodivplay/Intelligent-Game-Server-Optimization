@@ -125,3 +125,4 @@ final class XaeroTerrain implements AutoCloseable {
         next.clear();
     }
 }
+// ◆ Feature | Build the terrain image from available Xaero cache data.

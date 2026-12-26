@@ -50,3 +50,4 @@ export async function worldPairing(request: Request, path: string, token: string
   }
   return null;
 }
+// ◆ Feature | Handle the service side of one-time world registration, claiming and polling.

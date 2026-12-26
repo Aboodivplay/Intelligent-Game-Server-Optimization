@@ -56,3 +56,4 @@ interval-seconds=1</pre><p>Sampling accepts 1 to 5 seconds.</p></details>
     <pre class="code">python collector/collector.py --config config/igso-worlds/{world}/igso.properties --upstream ${safe(agentEndpoint())}</pre>
     <div class="actions"><a class="button small" href="collector.zip" download>Download SQLite collector</a></div></section>`;
 }
+// ◆ Feature | Build loader choices, installation steps and connector configuration instructions.

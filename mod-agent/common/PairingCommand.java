@@ -36,3 +36,4 @@ final class PairingCommand {
         return server.isDedicatedServer() && source.getEntity() == null && source.withSource(server) == source;
     }
 }
+// ◆ Feature | Register the operator pairing command and pass the requester to WorldLink.

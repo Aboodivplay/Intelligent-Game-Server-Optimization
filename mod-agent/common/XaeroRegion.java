@@ -84,3 +84,4 @@ final class XaeroRegion {
         return 0xff000000 | ((tile[i] & 255) << 16) | ((tile[i+1] & 255) << 8) | (tile[i+2] & 255);
     }
 }
+// ◆ Feature | Read cached region data used by XaeroTerrain.

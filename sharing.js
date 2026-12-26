@@ -165,3 +165,4 @@ export function bindShared() {
   refresh();
   return refresh;
 }
+// ◆ Feature | Manage invitations and render only the sections available to a shared reader.

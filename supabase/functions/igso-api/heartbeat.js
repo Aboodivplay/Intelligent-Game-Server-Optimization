@@ -8,3 +8,4 @@ export function hasHeartbeat(timestamp, intervalSeconds = 1, now = Date.now()) {
 export function hasCurrentMap(timestamp, now = Date.now()) {
   return hasHeartbeat(timestamp, 1, now);
 }
+// ◆ Feature | Check connection age and map expiry. Forecast freshness has its own shorter deadline.

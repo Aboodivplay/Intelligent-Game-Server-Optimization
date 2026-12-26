@@ -93,3 +93,4 @@ export function exportWaypoint(player,pick,download,notify) {
   };
   pick.click();
 }
+// ◆ Feature | Render private player maps, waypoints and crash details from the monitor response.

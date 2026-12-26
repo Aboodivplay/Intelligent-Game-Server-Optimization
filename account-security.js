@@ -86,3 +86,4 @@ function showEnrollment(factor, { modal, showModal, onUpdate, toast }) {
     } finally { verifying = false; submit.disabled = close.disabled = false; }
   };
 }
+// ◆ Feature | Connect the account security dialog to authenticator enrollment and verification.

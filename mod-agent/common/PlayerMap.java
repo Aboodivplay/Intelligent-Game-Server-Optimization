@@ -83,3 +83,4 @@ final class PlayerMap {
         return map;
     }
 }
+// ◆ Feature | Collect the permitted player positions and nearby terrain for the private map.

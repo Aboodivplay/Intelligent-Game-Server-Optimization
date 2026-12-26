@@ -8,6 +8,18 @@ IGSO helps Minecraft Java server owners track performance, investigate slowdowns
 
 **Technical checkpoint** · Try the [isolated simulation](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/demo.html) before connecting a live world. See the [18 requirements](docs/gp2-alignment.md) and [model replay procedure](ml/REVIEW.md).
 
+## Where to start
+
+[Browse the file map](docs/file-map.md) · [Follow a request](docs/code-guide.md) · [Check the requirements](docs/gp2-alignment.md)
+
+| Mark | Reading order | Start here |
+| --- | --- | --- |
+| ★ | Core flow | [Game readings](mod-agent/common/WorldLink.java) → [Sender](mod-agent/common/TelemetrySender.java) → [API](supabase/functions/igso-api/index.ts) → [Scoring](supabase/functions/igso-api/monitoring.ts) |
+| ◆ | Feature details | [Sign-in](session.js) · [Sharing](sharing.js) · [Maps](live-monitor.js) · [Controls](controls.js) |
+| ○ | Supporting material | [Demo](demo.html) · [Downloads](downloads.html) · [Styles](styles.css) |
+
+For a dashboard edit, start with [dashboard.js](dashboard.js) for markup, [app.js](app.js) for clicks and [api.js](api.js) for requests. The symbols describe study priority. Supporting files can still be required at runtime.
+
 ## How the system works
 
 ```mermaid

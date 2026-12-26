@@ -45,3 +45,4 @@ final class DistanceControl {
         } catch (RuntimeException ignored) { /* Keep the last receipt for the next delivery. */ }
     }
 }
+// ★ Core | Check the action permit, change simulation distance and read it back before confirming success.

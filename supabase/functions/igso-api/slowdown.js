@@ -119,3 +119,4 @@ export function reviewMetrics(r) {
   }
   return summary;
 }
+// ★ Core | Check continuous samples, derive four features and score five-minute slowdown risk.

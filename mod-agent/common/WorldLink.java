@@ -229,3 +229,4 @@ final class WorldLink {
         ticks = 0;
     }
 }
+// ★ Core | Measure performance on server ticks, build each sample and pass it to TelemetrySender.

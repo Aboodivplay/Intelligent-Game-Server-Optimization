@@ -128,3 +128,4 @@ final class TelemetrySender implements AutoCloseable {
         waiting.clear();
     }
 }
+// ★ Core | Queue readings off the tick thread and retry delivery with the same sample ID.

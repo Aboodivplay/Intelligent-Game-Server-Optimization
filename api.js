@@ -64,3 +64,4 @@ export function download(name, content, type = 'application/json') {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+// ★ Core | Attach session credentials to browser requests and turn API failures into errors for the interface.

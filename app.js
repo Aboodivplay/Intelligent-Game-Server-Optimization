@@ -736,3 +736,4 @@ async function start() {
   await renderRoute();
 }
 start();
+// ★ Core | Route screens, load dashboard data and bind clicks after each render.

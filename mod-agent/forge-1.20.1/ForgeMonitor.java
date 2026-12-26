@@ -27,3 +27,4 @@ public final class ForgeMonitor {
         link.onStop();
     }
 }
+// ★ Core | Register Forge 1.20.1 callbacks and pass end-of-tick events to WorldLink.

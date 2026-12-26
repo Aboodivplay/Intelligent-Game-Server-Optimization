@@ -74,3 +74,4 @@ if(review){ // # Produce an advisory report without inspecting test metrics.
   console.log(JSON.stringify({...m,training:evaluateSplit(groups,m),validation:evaluateSplit(validation,m), // # Export the training and validation evidence.
     test:evaluateSplit(test,m)},null,2)); // # Include test performance at the fixed deployment threshold.
 } // # End the standard model export.
+// ★ Core | Train the slowdown model from exported launches. Keep validation and test launches separate.

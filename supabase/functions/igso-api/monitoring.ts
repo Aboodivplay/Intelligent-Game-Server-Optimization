@@ -122,3 +122,4 @@ export async function monitorView(db:any, s:any, viewerId:string, withReports:bo
     playerMap:mapFresh ? loc.snapshot : null, playerCount:connected ? row?.player_count : null, observedAt:mapFresh ? loc.observed_at : (connected ? row?.recorded_at : null),
     crashes:data(crashes),emailConfigured:mailReady,emailEnabled:s.risk_email};
 }
+// ★ Core | Prepare and save forecasts on ingestion and check ownership before returning private map data.

@@ -1,100 +1,103 @@
-# IGSO file map
+# IGSO project file guide
 
-Use ★ to explain the main data flow, ◆ to follow a specific feature and ○ for supporting material. These marks indicate reading order, not permission to delete files. The same short notes appear at the end of the source files so existing line references stay valid. Configuration is indexed here separately.
+Intelligent Game Server Optimization (IGSO) connects a Minecraft server to a web dashboard. The Java connector collects performance readings, the Supabase backend stores and analyzes them, and the browser displays the results to authorized users.
 
-## Follow one reading
+## How the components connect
 
-1. **Collect.** [ForgeMonitor](../mod-agent/forge-1.20.1/ForgeMonitor.java#L12) calls [WorldLink](../mod-agent/common/WorldLink.java#L162). Line 196 adds the player count. Line 203 queues the sample.
-2. **Deliver.** [TelemetrySender](../mod-agent/common/TelemetrySender.java#L84) retries the same sample ID. [The API](../supabase/functions/igso-api/index.ts#L188) validates each reading before storage.
-3. **Score.** [Monitoring](../supabase/functions/igso-api/monitoring.ts#L80) stores the result. The slowdown and crash models use separate logic.
-4. **Display.** [GET /dashboard](../supabase/functions/igso-api/index.ts#L419) checks ownership. [app.js](../app.js#L64) loads the response and [dashboard.js](../dashboard.js#L72) shows the latest sample.
-5. **Act.** [Owner controls](../controls.js#L111) submit a decision. [DistanceControl](../mod-agent/common/DistanceControl.java#L21) checks the permit and verifies the actual game setting.
+| Stage | Data flow |
+| --- | --- |
+| Collection | [ForgeMonitor.java](../mod-agent/forge-1.20.1/ForgeMonitor.java#L12) passes server events to [WorldLink.java](../mod-agent/common/WorldLink.java#L162), which records metrics such as tick rate, memory use and player count. |
+| Delivery and storage | [TelemetrySender.java](../mod-agent/common/TelemetrySender.java#L84) sends each reading to [index.ts](../supabase/functions/igso-api/index.ts#L188). The API validates the sample before storing it in PostgreSQL. |
+| Prediction | [monitoring.ts](../supabase/functions/igso-api/monitoring.ts#L80) uses separate models for slowdown and crash risk. It saves the results with the reading. |
+| Dashboard | [app.js](../app.js#L64) requests the selected server’s data through [api.js](../api.js#L7). The [dashboard endpoint](../supabase/functions/igso-api/index.ts#L419) checks ownership, then [dashboard.js](../dashboard.js#L72) displays the returned readings. |
+| Server control | [controls.js](../controls.js#L111) submits the owner’s decision. On a supported server, [DistanceControl.java](../mod-agent/common/DistanceControl.java#L21) checks the permit and reports the observed result. |
 
-## Find an edit
+## File directory
 
-| Task | Start here | Check next |
+**★ Core component** · **◆ Feature module** · **○ Supporting file**
+
+### Frontend and dashboard
+
+| Role | File | Responsibility |
 | --- | --- | --- |
-| Add a Predictions shortcut | [Overview](../dashboard.js#L90) · add a button with `data-tab="Predictions"` | [Tab handler](../app.js#L505) · use the exact tab name |
-| Add a new click action | [Overview markup](../dashboard.js#L90) | [bindControls](../app.js#L456) · bind again after redraw |
-| Change notification duration | [toast](../app.js#L34) · 4000 ms means four seconds | Keep the previous timer cancellation |
-| Change a chart | [telemetryChart](../dashboard.js#L93) | Update both metric key and title |
-| Change threshold validation | [Settings form](../dashboard.js#L180) → [PATCH](../app.js#L571) | [API validation](../supabase/functions/igso-api/index.ts#L400) |
-| Investigate missing maps | [PlayerMap](../mod-agent/common/PlayerMap.java) → [owner check](../supabase/functions/igso-api/monitoring.ts#L105) | [Canvas drawing](../live-monitor.js#L58) |
+| ★ | [index.html](../index.html) | Loads the stylesheets and app.js and provides containers for the application, notifications and dialogs. |
+| ★ | [app.js](../app.js) | Selects the active screen, loads data through api.js and connects user actions to the rendered page. |
+| ★ | [dashboard.js](../dashboard.js) | Renders the selected server’s metrics, charts, forecast panels and settings using data supplied by app.js. |
+| ★ | [api.js](../api.js) | Adds session credentials to dashboard requests and reports API errors to the interface. |
+| ◆ | [config.js](../config.js) | Provides the browser with public connection settings for the API and authentication service. |
+| ◆ | [pages.js](../pages.js) | Renders the public navigation, landing page and sign-in forms. |
+| ◆ | [session.js](../session.js) | Manages sign-in, saved sessions, token renewal and account recovery. |
+| ◆ | [account-security.js](../account-security.js) | Connects the account security dialog to authenticator enrollment and verification. |
+| ◆ | [pairing.js](../pairing.js) | Submits a world’s pairing code to the backend and refreshes the dashboard after linking. |
+| ◆ | [monitoring.js](../monitoring.js) | Displays loader choices, installation steps and connector settings. |
+| ◆ | [sharing.js](../sharing.js) | Manages invitations and displays the sections assigned to each observer. |
+| ◆ | [controls.js](../controls.js) | Displays proposed actions and submits the owner’s decisions to the backend. |
+| ◆ | [live-checks.js](../live-checks.js) | Checks forecast freshness and translates execution receipts into status messages. |
+| ◆ | [live-monitor.js](../live-monitor.js) | Draws private player maps and displays waypoint and crash information. |
+| ○ | [record-export.js](../record-export.js) | Converts selected records to CSV and escapes special characters. |
+| ○ | [styles.css](../styles.css) | Defines shared typography, layout, form styling and responsive behavior. |
+| ○ | [minecraft.css](../minecraft.css) | Defines the workspace colors, typography and panel layout. |
 
-## ★ Core
+### Minecraft connector
 
-| File | Responsibility |
-| --- | --- |
-| [api.js](../api.js) | Attach session credentials to browser requests and turn API failures into errors for the interface. |
-| [app.js](../app.js) | Route screens, load dashboard data and bind clicks after each render. |
-| [dashboard.js](../dashboard.js) | Build tabs, cards and charts. Add a button here and bind its action in app.js. |
-| [index.html](../index.html) | Load styles and app.js and provide the app, toast and dialog containers. |
-| [ml/slowdown.mjs](../ml/slowdown.mjs) | Train the slowdown model from exported launches. Keep validation and test launches separate. |
-| [mod/common/DistanceControl.java](../mod-agent/common/DistanceControl.java) | Check the action permit, change simulation distance and read it back before confirming success. |
-| [mod/common/TelemetrySender.java](../mod-agent/common/TelemetrySender.java) | Queue readings off the tick thread and retry delivery with the same sample ID. |
-| [mod/common/WorldLink.java](../mod-agent/common/WorldLink.java) | Measure performance on server ticks, build each sample and pass it to TelemetrySender. |
-| [mod/forge-1.20.1/ForgeMonitor.java](../mod-agent/forge-1.20.1/ForgeMonitor.java) | Register Forge 1.20.1 callbacks and pass end-of-tick events to WorldLink. |
-| [API/index.ts](../supabase/functions/igso-api/index.ts) | Authenticate requests, validate readings and serve owner and observer routes. |
-| [API/monitoring.ts](../supabase/functions/igso-api/monitoring.ts) | Prepare and save forecasts on ingestion and check ownership before returning private map data. |
-| [API/slowdown.js](../supabase/functions/igso-api/slowdown.js) | Check continuous samples, derive four features and score five-minute slowdown risk. |
-
-## ◆ Feature
-
-| File | Responsibility |
-| --- | --- |
-| [account-security.js](../account-security.js) | Connect the account security dialog to authenticator enrollment and verification. |
-| [config.js](../config.js) | Supply public connection settings to the browser. |
-| [controls.js](../controls.js) | Render the remediation panel and submit owner decisions for review or execution. |
-| [live-checks.js](../live-checks.js) | Hide stale scores and translate action receipts into readable outcomes. |
-| [live-monitor.js](../live-monitor.js) | Render private player maps, waypoints and crash details from the monitor response. |
-| [ml/evaluate-slowdown.mjs](../ml/evaluate-slowdown.mjs) | Compare alerts against real slowdown onsets and report precision, recall and lead time. |
-| [ml/verify-candidate.mjs](../ml/verify-candidate.mjs) | Reproduce a candidate from the original exports before promoting it. |
-| [mod/common/CrashReports.java](../mod-agent/common/CrashReports.java) | Find crash reports and prepare a limited excerpt for the owner. |
-| [mod/common/LinkSettings.java](../mod-agent/common/LinkSettings.java) | Read and store the connector settings used by WorldLink. |
-| [mod/common/PairingCommand.java](../mod-agent/common/PairingCommand.java) | Register the operator pairing command and pass the requester to WorldLink. |
-| [mod/common/PlayerMap.java](../mod-agent/common/PlayerMap.java) | Collect the permitted player positions and nearby terrain for the private map. |
-| [mod/common/ServerDistance.java](../mod-agent/common/ServerDistance.java) | Provide the default distance adapter for builds without the Forge 1.20.1 implementation. |
-| [mod/common/WorldPairing.java](../mod-agent/common/WorldPairing.java) | Manage private pairing codes, cooldowns and the credentials for a linked world. |
-| [mod/common/XaeroRegion.java](../mod-agent/common/XaeroRegion.java) | Read cached region data used by XaeroTerrain. |
-| [mod/common/XaeroTerrain.java](../mod-agent/common/XaeroTerrain.java) | Build the terrain image from available Xaero cache data. |
-| [mod/forge-1.20.1/ServerDistance.java](../mod-agent/forge-1.20.1/ServerDistance.java) | Read and apply simulation distance on the supported Forge server. |
-| [mod/game-1.20.1/WorldMetrics.java](../mod-agent/game-1.20.1/WorldMetrics.java) | Read tick duration and entity counts through the Minecraft 1.20.1 API. |
-| [monitoring.js](../monitoring.js) | Build loader choices, installation steps and connector configuration instructions. |
-| [pages.js](../pages.js) | Render public screens including navigation and sign-in forms. |
-| [pairing.js](../pairing.js) | Submit the pairing code from the dashboard and refresh the linked world. |
-| [session.js](../session.js) | Manage sign-in, saved sessions, token renewal and account recovery. |
-| [sharing.js](../sharing.js) | Manage invitations and render only the sections available to a shared reader. |
-| [API/heartbeat.js](../supabase/functions/igso-api/heartbeat.js) | Check connection age and map expiry. Forecast freshness has its own shorter deadline. |
-| [API/prediction.js](../supabase/functions/igso-api/prediction.js) | Run the crash LSTM and measure how each input changes the score. |
-| [API/shared-history.js](../supabase/functions/igso-api/shared-history.js) | Limit history exports to the invited reader’s permitted data. |
-| [API/world-pairing.ts](../supabase/functions/igso-api/world-pairing.ts) | Handle the service side of one-time world registration, claiming and polling. |
-
-## ○ Supporting
-
-| File | Responsibility |
-| --- | --- |
-| [demo.html](../demo.html) | Provide the standalone simulation screen for demo.js. |
-| [demo.js](../demo.js) | Change simulated values locally for the standalone demonstration. |
-| [downloads.html](../downloads.html) | Provide the connector download page and its version controls. |
-| [downloads.js](../downloads.js) | Match the selected game and loader to a connector download. |
-| [minecraft.css](../minecraft.css) | Style the Minecraft workspace, including its colors, type and panels. |
-| [mod/fabric/FabricMonitor.java](../mod-agent/fabric/FabricMonitor.java) | Connect Fabric lifecycle events to the shared WorldLink logic. |
-| [mod/forge-26.3/ForgeMonitor.java](../mod-agent/forge-26.3/ForgeMonitor.java) | Connect the newer Forge event API to WorldLink. |
-| [mod/game-26.3/WorldMetrics.java](../mod-agent/game-26.3/WorldMetrics.java) | Provide the version-specific measurements for newer Minecraft builds. |
-| [record-export.js](../record-export.js) | Convert records to CSV and escape special characters in cells. |
-| [styles.css](../styles.css) | Define common typography, layout, form controls and responsive rules. |
-| [API/minecraft-versions.js](../supabase/functions/igso-api/minecraft-versions.js) | List permitted loader and version choices for server configuration. |
-
-## Other project folders
-
-| Priority | Location | Responsibility |
+| Role | File | Responsibility |
 | --- | --- | --- |
-| ★ | [Database migrations](../supabase/migrations/) | Read [ingestion](../supabase/migrations/20261124133525_observer_invitations_and_mod_samples.sql) and [action policy and retention](../supabase/migrations/20261206182530_owner_controls_and_retention.sql). Add a new migration for a schema change. |
-| ◆ | [Build script](../mod-agent/build.py) and [targets](../mod-agent/targets.json) | Choose the game adapters and build the connector releases. |
-| ◆ | [Model evaluation](../ml/REVIEW.md) | Review a candidate against held-out launches. |
-| ◆ | [Tests](../tests/) | Check behavior before publishing a change. |
-| ○ | [Optional collector](../collector/) | Queue readings in SQLite when using the relay. |
-| ○ | [Baseline](../ml/baseline/) and [adaptation](../ml/adapt_model.py) | Train and adapt the separate crash model. |
-| ○ | [Assets](../assets/) and [downloads](../mods/) | Graphics and packaged releases. Edit sources before rebuilding downloads. |
+| ★ | [mod-agent/forge-1.20.1/ForgeMonitor.java](../mod-agent/forge-1.20.1/ForgeMonitor.java) | Registers Forge 1.20.1 callbacks and passes end-of-tick events to WorldLink. |
+| ★ | [mod-agent/common/WorldLink.java](../mod-agent/common/WorldLink.java) | Collects measurements during server ticks and passes each sample to TelemetrySender. |
+| ★ | [mod-agent/common/TelemetrySender.java](../mod-agent/common/TelemetrySender.java) | Sends queued samples on a background thread. Retries retain the original sample ID to prevent duplicate records. |
+| ◆ | [mod-agent/game-1.20.1/WorldMetrics.java](../mod-agent/game-1.20.1/WorldMetrics.java) | Reads tick duration and entity counts using the Minecraft 1.20.1 API. |
+| ◆ | [mod-agent/common/PairingCommand.java](../mod-agent/common/PairingCommand.java) | Registers the operator pairing command and identifies the player requesting a code. |
+| ◆ | [mod-agent/common/WorldPairing.java](../mod-agent/common/WorldPairing.java) | Manages one-time pairing codes, cooldowns and the credentials for a linked world. |
+| ◆ | [mod-agent/common/LinkSettings.java](../mod-agent/common/LinkSettings.java) | Reads and stores the connector settings that WorldLink uses. |
+| ★ | [mod-agent/common/DistanceControl.java](../mod-agent/common/DistanceControl.java) | Checks an action permit, applies an authorized simulation-distance change and reads back the result. |
+| ◆ | [mod-agent/forge-1.20.1/ServerDistance.java](../mod-agent/forge-1.20.1/ServerDistance.java) | Reads and applies simulation distance through the Forge 1.20.1 server interface. |
+| ◆ | [mod-agent/common/ServerDistance.java](../mod-agent/common/ServerDistance.java) | Keeps unsupported builds in monitoring mode by disabling simulation-distance changes. |
+| ◆ | [mod-agent/common/PlayerMap.java](../mod-agent/common/PlayerMap.java) | Collects permitted player positions and nearby terrain for the owner’s map. |
+| ◆ | [mod-agent/common/XaeroRegion.java](../mod-agent/common/XaeroRegion.java) | Reads cached region data for XaeroTerrain. |
+| ◆ | [mod-agent/common/XaeroTerrain.java](../mod-agent/common/XaeroTerrain.java) | Builds terrain images from available Xaero region data. |
+| ◆ | [mod-agent/common/CrashReports.java](../mod-agent/common/CrashReports.java) | Extracts a limited section of a crash report for the server owner. |
+| ○ | [mod-agent/fabric/FabricMonitor.java](../mod-agent/fabric/FabricMonitor.java) | Connects Fabric server events to WorldLink. |
+| ○ | [mod-agent/forge-26.3/ForgeMonitor.java](../mod-agent/forge-26.3/ForgeMonitor.java) | Connects newer Forge server events to WorldLink. |
+| ○ | [mod-agent/game-26.3/WorldMetrics.java](../mod-agent/game-26.3/WorldMetrics.java) | Provides measurements for newer Minecraft builds. |
 
-[Return to the overview](../README.md) · [Detailed code guide](code-guide.md) · [GP2 requirements](gp2-alignment.md)
+### Backend and live predictions
+
+| Role | File | Responsibility |
+| --- | --- | --- |
+| ★ | [index.ts](../supabase/functions/igso-api/index.ts) | Authenticates requests, validates incoming readings and handles dashboard and observer requests. |
+| ★ | [monitoring.ts](../supabase/functions/igso-api/monitoring.ts) | Computes and saves forecasts when readings arrive. It checks ownership before returning private map data. |
+| ★ | [slowdown.js](../supabase/functions/igso-api/slowdown.js) | Checks sample continuity, calculates four performance features and estimates slowdown risk for the next five minutes. |
+| ◆ | [prediction.js](../supabase/functions/igso-api/prediction.js) | Runs the crash prediction model and estimates how sensitive its score is to each input. |
+| ◆ | [heartbeat.js](../supabase/functions/igso-api/heartbeat.js) | Checks the age of the last server reading and whether a private map is still current. |
+| ◆ | [world-pairing.ts](../supabase/functions/igso-api/world-pairing.ts) | Handles registration, claiming and status checks for one-time world pairing. |
+| ◆ | [shared-history.js](../supabase/functions/igso-api/shared-history.js) | Restricts history exports to the records and fields an invited reader may access. |
+| ○ | [minecraft-versions.js](../supabase/functions/igso-api/minecraft-versions.js) | Lists the supported loader and Minecraft version combinations. |
+
+### Offline model training and evaluation
+
+| Role | File | Responsibility |
+| --- | --- | --- |
+| ★ | [ml/slowdown.mjs](../ml/slowdown.mjs) | Trains a slowdown model from exported readings. Entire world launches are kept together when splitting training, validation and test data. |
+| ◆ | [ml/evaluate-slowdown.mjs](../ml/evaluate-slowdown.mjs) | Compares alerts with observed slowdowns and reports precision, recall and warning lead time. |
+| ◆ | [ml/verify-candidate.mjs](../ml/verify-candidate.mjs) | Recreates a candidate model from the original exports and compares it with the submitted result. |
+
+### Simulation and downloads
+
+| Role | File | Responsibility |
+| --- | --- | --- |
+| ○ | [demo.html](../demo.html) | Defines the standalone simulation page. |
+| ○ | [demo.js](../demo.js) | Updates simulated readings and actions independently of live servers. |
+| ○ | [downloads.html](../downloads.html) | Defines the connector download page and version selectors. |
+| ○ | [downloads.js](../downloads.js) | Matches the selected loader and Minecraft version to a connector download. |
+
+### Database, build and supporting resources
+
+| Role | Location | Responsibility |
+| --- | --- | --- |
+| ★ | [Database migrations](../supabase/migrations/) | Define the database structure and rules for [sample ingestion](../supabase/migrations/20261124133525_observer_invitations_and_mod_samples.sql), [action approvals and retention](../supabase/migrations/20261206182530_owner_controls_and_retention.sql). |
+| ◆ | [Build script](../mod-agent/build.py) and [targets](../mod-agent/targets.json) | Select version-specific components and package the Minecraft connectors. |
+| ◆ | [Model evaluation](../ml/REVIEW.md) | Documents how candidate models are evaluated on separate launches. |
+| ◆ | [Tests](../tests/) | Cover dashboard behavior, permissions, telemetry delivery and forecasting. |
+| ○ | [Optional collector](../collector/) | Queues readings in SQLite for installations that use a relay. |
+| ○ | [Baseline](../ml/baseline/) and [adaptation](../ml/adapt_model.py) | Train and adapt the crash prediction model. |
+| ○ | [Assets](../assets/) and [downloads](../mods/) | Contain interface graphics and packaged connector releases. |

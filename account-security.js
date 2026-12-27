@@ -3,6 +3,7 @@ import { escapeHtml as safe } from './api.js?v=accounts-live-22';
 import { codeFields } from './pages.js?v=accounts-live-22';
 
 // Keep setup secrets inside the dialog. Only a successful code check enables a factor.
+// [Sync] Render the security dialog and bind account protection actions.
 export function showAccountSecurity(user, { showModal, onUpdate, toast }) {
   const modal = document.querySelector('#modal');
   const devices = user.authenticators;
@@ -18,6 +19,7 @@ export function showAccountSecurity(user, { showModal, onUpdate, toast }) {
     </form>`);
 
   const form = modal.querySelector('#add-authenticator');
+  // [Async] Start enrollment and remove the pending factor if the dialog has closed.
   form.onsubmit = async event => {
     event.preventDefault();
     const button = form.querySelector('[type=submit]');
@@ -39,6 +41,7 @@ export function showAccountSecurity(user, { showModal, onUpdate, toast }) {
         : 'You can still sign in with your other authenticator.'}</p><div role="alert" class="form-error"></div>
         <div class="actions"><button class="button" data-close>Cancel</button><button class="button danger" id="remove-factor">Remove authenticator</button></div>`);
       const remove = modal.querySelector('#remove-factor');
+      // [Async] Remove the selected authenticator and refresh the displayed account.
       remove.onclick = async () => {
         remove.disabled = true;
         try { await removeAuthenticator(id); onUpdate(await currentUser()); modal.close(); toast('Authenticator removed.'); }
@@ -48,6 +51,7 @@ export function showAccountSecurity(user, { showModal, onUpdate, toast }) {
   });
 }
 
+// [Sync] Display the authenticator setup and attach the verification handler.
 function showEnrollment(factor, { modal, showModal, onUpdate, toast }) {
   showModal(`<h2>Set up your authenticator</h2><p>Scan this QR code in your app, then enter the code it shows.</p>
     <img class="authenticator-qr" alt="Authenticator setup QR code">
@@ -60,6 +64,7 @@ function showEnrollment(factor, { modal, showModal, onUpdate, toast }) {
   let verified = false;
 
   // Canceling setup discards only the new, unverified device.
+  // [Sync] Prevent the dialog from closing while verification is running.
   const cancel = event => { if (verifying) event.preventDefault(); };
   modal.addEventListener('cancel', cancel);
   modal.addEventListener('close', () => {
@@ -67,6 +72,7 @@ function showEnrollment(factor, { modal, showModal, onUpdate, toast }) {
     if (!verified) removeAuthenticator(factor.id).catch(() => {});
   }, { once: true });
 
+  // [Async] Verify the enrollment code and update the account on success.
   form.onsubmit = async event => {
     event.preventDefault();
     if (verifying) return;

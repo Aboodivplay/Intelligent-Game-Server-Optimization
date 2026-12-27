@@ -8,6 +8,7 @@ export const hostInstructions = "In Minecraft, run /igso code as an operator. Cl
 // Existing connections keep monitoring until the host chooses to enable OP positions.
 export const upgradeInstructions = "Install connector 2.4.3 in the host profile and restart Minecraft. Existing worlds reconnect with their saved settings. To renew a link, open Settings → Pair this world on the same dashboard connection.";
 
+// [Sync] Render the supported mod loaders and current selection.
 export function loaderField(selected = '') {
   return `<label for="server-loader">Server software</label><select id="server-loader" name="loader" required>
     <option value="" disabled ${selected ? '' : 'selected'}>Choose your server software</option>
@@ -15,11 +16,13 @@ export function loaderField(selected = '') {
 }
 
 // Both monitoring mods read the same properties file from the server's config folder.
+// [Sync] Build the private connector configuration for download.
 export function agentConfig(server, key) {
   return {name:'igso.properties', folder:'config/igso-worlds/{world}/', text:`endpoint=${agentEndpoint()}\nserver-id=${server.id}\nagent-key=${key}\ninterval-seconds=1\n`};
 }
 
 // The catalog contains only files present in the published download directory.
+// [Sync] Match the selected loader and version to the available downloads.
 export function modDownloads(loader, version) {
   if (!publishedMods[loader]?.includes(version)) {
     const other = minecraftLoaders.find(name => publishedMods[name]?.includes(version));
@@ -34,6 +37,7 @@ export function modDownloads(loader, version) {
     <a class="text-link" href="https://github.com/Aboodivplay/Intelligent-Game-Server-Optimization/raw/refs/heads/main/mods/${file}.zip">GitHub ZIP mirror</a></p>`;
 }
 
+// [Sync] Render the installation steps for the selected connector.
 export function modGuide(server) {
   const loader = server.loader;
   const version = server.minecraftVersion;

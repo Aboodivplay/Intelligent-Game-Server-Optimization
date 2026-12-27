@@ -14,11 +14,20 @@ The left column follows a performance reading from the game to the browser. The 
 
 | Stage | Data flow |
 | --- | --- |
-| Collection | [ForgeMonitor.java](../mod-agent/forge-1.20.1/ForgeMonitor.java#L12) passes server events to [WorldLink.java](../mod-agent/common/WorldLink.java#L162), which records metrics such as tick rate, memory use and player count. |
-| Delivery and storage | [TelemetrySender.java](../mod-agent/common/TelemetrySender.java#L84) sends each reading to [index.ts](../supabase/functions/igso-api/index.ts#L188). The API validates the sample before storing it in PostgreSQL. |
-| Prediction | [monitoring.ts](../supabase/functions/igso-api/monitoring.ts#L80) uses separate models for slowdown and crash risk. It saves the results with the reading. |
-| Dashboard | [app.js](../app.js#L64) requests the selected server’s data through [api.js](../api.js#L7). The [dashboard endpoint](../supabase/functions/igso-api/index.ts#L419) checks ownership, then [dashboard.js](../dashboard.js#L72) displays the returned readings. |
-| Server control | [controls.js](../controls.js#L111) submits the owner’s decision. On a supported server, [DistanceControl.java](../mod-agent/common/DistanceControl.java#L21) checks the permit and reports the observed result. |
+| Collection | [ForgeMonitor.java](../mod-agent/forge-1.20.1/ForgeMonitor.java#L13) passes server events to [WorldLink.java](../mod-agent/common/WorldLink.java#L168), which records metrics such as tick rate, memory use and player count. |
+| Delivery and storage | [TelemetrySender.java](../mod-agent/common/TelemetrySender.java#L90) sends each reading to [index.ts](../supabase/functions/igso-api/index.ts#L203). The API validates the sample before storing it in PostgreSQL. |
+| Prediction | [monitoring.ts](../supabase/functions/igso-api/monitoring.ts#L88) uses separate models for slowdown and crash risk. It saves the results with the reading. |
+| Dashboard | [app.js](../app.js#L69) requests the selected server’s data through [api.js](../api.js#L9). The [dashboard endpoint](../supabase/functions/igso-api/index.ts#L437) checks ownership, then [dashboard.js](../dashboard.js#L79) displays the returned readings. |
+| Server control | [controls.js](../controls.js#L124) submits the owner’s decision. On a supported server, [DistanceControl.java](../mod-agent/common/DistanceControl.java#L23) checks the permit and reports the observed result. |
+
+## Function notation
+
+| Comment | Execution |
+| --- | --- |
+| `[Sync]` | The function runs on the calling thread. It may register a callback or schedule work for later. |
+| `[Async]` or `[Async callback]` | The JavaScript or TypeScript function returns a promise. An `await` pauses that function while other work can continue. |
+| `[Returns a Promise]` | The function passes a promise back to its caller without using the `async` keyword. |
+| `[Sync on worker]` or `[Sync on background thread]` | The Java method runs on a separate thread. A blocking operation there can take time while the Minecraft tick thread continues. |
 
 ## File directory
 
@@ -104,7 +113,7 @@ The left column follows a performance reading from the game to the browser. The 
 | --- | --- | --- |
 | ★ | [Database migrations](../supabase/migrations/) | Define the database structure and rules for [sample ingestion](../supabase/migrations/20261124133525_observer_invitations_and_mod_samples.sql), [action approvals and retention](../supabase/migrations/20261206182530_owner_controls_and_retention.sql). |
 | ◆ | [Build script](../mod-agent/build.py) and [targets](../mod-agent/targets.json) | Select version-specific components and package the Minecraft connectors. |
-| ◆ | [Model evaluation](../ml/REVIEW.md) | Documents how candidate models are evaluated on separate launches. |
+| ◆ | [Model evaluation](../ml/README.md#slowdown-model-evaluation) | Documents how candidate models are evaluated on separate launches. |
 | ◆ | [Tests](../tests/) | Cover dashboard behavior, permissions, telemetry delivery and forecasting. |
 | ○ | [Optional collector](../collector/) | Queues readings in SQLite for installations that use a relay. |
 | ○ | [Baseline](../ml/baseline/) and [adaptation](../ml/adapt_model.py) | Train and adapt the crash prediction model. |

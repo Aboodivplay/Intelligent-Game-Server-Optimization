@@ -1,4 +1,5 @@
 // Read the accepted invitation and its server's permitted measurements in one database statement.
+// [Async] Check the observer grant before returning permitted history fields.
 export async function sharedHistoryExport(db, member, serverId, hours, now = Date.now()) {
   const fields = 'record_id:id::text,server_id,captured_at:recorded_at,cpu_percent:payload->cpu,' +
     'jvm_heap_percent:payload->memory,ticks_per_second:payload->tps,ms_per_tick:payload->mspt';

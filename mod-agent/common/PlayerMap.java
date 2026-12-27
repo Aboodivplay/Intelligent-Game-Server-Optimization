@@ -8,6 +8,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Samples already loaded chunks. Only host-paired links may include operators. */
 final class PlayerMap {
+    // [Sync] Build the position and identity fields for one permitted player.
     static JsonObject card(ServerLevel level,ServerPlayer player,boolean operator){
         JsonObject row = new JsonObject();
         // Let the private dashboard distinguish operators from regular players.
@@ -31,6 +32,7 @@ final class PlayerMap {
     }
 
     // Build one private snapshot for this world using the access mode of its saved pairing.
+    // [Sync] Collect the permitted player cards and available map data for this update.
     static JsonObject snapshot(MinecraftServer server, boolean hostPaired, long sequence, XaeroTerrain terrain) {
         JsonObject map = new JsonObject(), addons = new JsonObject();
         JsonArray players = new JsonArray();

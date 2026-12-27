@@ -29,6 +29,7 @@ final class CrashReports implements AutoCloseable {
     });
     private final Thread shutdown = new Thread(() -> check(true), "igso-final-crash-check");
 
+    // [Sync] Set up background checks for crash reports from this server run.
     CrashReports(LinkSettings settings) {
         this.settings = settings;
         state = Path.of("config","igso-crash-reports",settings.serverId.toString());
@@ -37,6 +38,7 @@ final class CrashReports implements AutoCloseable {
         Runtime.getRuntime().addShutdownHook(shutdown);
     }
 
+    // [Sync on background thread] Check for new crash files and send the permitted diagnostic fields.
     private synchronized void check(boolean stopping) {
         try {
             Files.createDirectories(state);
@@ -77,6 +79,7 @@ final class CrashReports implements AutoCloseable {
         }
     }
 
+    // [Sync] Extract a limited diagnostic summary from a crash file.
     static JsonObject excerpt(Path file) throws IOException {
         String text;
         try (InputStream in = Files.newInputStream(file)) {
@@ -111,6 +114,7 @@ final class CrashReports implements AutoCloseable {
         return report;
     }
 
+    // [Sync] Stop scheduled checks and start a final background scan for late reports.
     @Override public void close() {
         worker.shutdownNow();
         try { Runtime.getRuntime().removeShutdownHook(shutdown); } catch (IllegalStateException stopping) { return; }

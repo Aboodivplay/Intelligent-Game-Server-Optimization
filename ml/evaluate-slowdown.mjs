@@ -1,6 +1,7 @@
 // Evaluate every model on the same eligible windows, with one-to-one episode matching.
 import {score} from '../supabase/functions/igso-api/slowdown.js';
 
+// [Sync] Find the requested percentile of an ordered sample.
 function quantile(sorted, p) {
   if (!sorted.length) return null;
   const index = p * (sorted.length - 1);
@@ -8,6 +9,7 @@ function quantile(sorted, p) {
   return sorted[low] + (index - low) * (sorted[Math.ceil(index)] - sorted[low]);
 }
 
+// [Sync] Match warnings to slowdown events within a single server launch.
 function evaluateLaunch(launch, isWarning) {
   const result = {events:0, excluded:0, warnings:0, windows:0, positives:0, normalSeconds:0, leads:[]};
   let warnedAt = -Infinity;
@@ -41,6 +43,7 @@ function evaluateLaunch(launch, isWarning) {
 }
 
 // Resample whole launches. Consecutive windows from one world are not independent trials.
+// [Sync] Estimate metric intervals by resampling whole launches.
 function uncertainty(launches) {
   if (launches.length < 2) return null;
   let seed = 1297;
@@ -57,6 +60,7 @@ function uncertainty(launches) {
     if (warnings) precision.push(hits / warnings);
     if (events) recall.push(hits / events);
   }
+  // [Sync] Extract the lower and upper limits from the resampled results.
   const bounds = values => {
     values.sort((a,b) => a-b);
     return values.length ? [quantile(values,.025),quantile(values,.975)] : null;
@@ -64,8 +68,10 @@ function uncertainty(launches) {
   return {method:'launch-percentile-bootstrap', draws:1000, precision:bounds(precision), recall:bounds(recall)};
 }
 
+// [Sync] Combine event counts, false alarms and warning times across launches.
 function summarize(set, isWarning) {
   const results = set.map(launch => evaluateLaunch(launch, isWarning));
+  // [Sync] Add the selected measurement across all launch results.
   const sum = field => results.reduce((total, r) => total+r[field],0);
   const leads = results.flatMap(r => r.leads).sort((a,b) => a-b);
   const matched = leads.length, events = sum('events'), warnings = sum('warnings');
@@ -82,6 +88,7 @@ function summarize(set, isWarning) {
   };
 }
 
+// [Sync] Compare the fitted model with both baselines on the same observations.
 export function evaluateSplit(set, model) {
   const threshold = model.threshold;
   return {
@@ -95,6 +102,7 @@ export function evaluateSplit(set, model) {
 }
 
 // Compare alert thresholds on validation launches before opening the test results.
+// [Sync] Compare alert thresholds using validation launches only.
 export function reviewThresholds(validation, model){ // # Accept validation sessions only so the test data cannot influence the choice.
   const scores=new Map(); // # Store one score for each validation window.
   for(const launch of validation)for(const part of launch.parts)for(const row of part.out){ // # Visit only eligible windows.

@@ -4,6 +4,7 @@ import { api, escapeHtml as safe } from './api.js?v=accounts-live-22';
 import { hostInstructions } from './monitoring.js?v=connector-243';
 
 // The short-lived code goes to the owner's dashboard. The world keeps its private proof on disk.
+// [Sync] Open the world pairing form and bind the code submission handler.
 export function pairWorld({ server, showModal, manual, connected }) {
   showModal(`<h2>Pair with code</h2>
     <p>Open the world with the IGSO connector installed. ${hostInstructions}</p>
@@ -22,7 +23,9 @@ export function pairWorld({ server, showModal, manual, connected }) {
   const status = form.querySelector('#pair-status');
   form.querySelector('[data-pair-close]').onclick = () => modal.close();
   if (manual) form.querySelector('#manual-server').onclick = manual;
+  // [Sync] Check that the pairing dialog is still mounted and open.
   const visible = () => form.isConnected && modal.open;
+  // [Async] Submit the pairing code and refresh the newly linked world.
   form.onsubmit = async event => {
     event.preventDefault();
     const button = form.querySelector('[type=submit]');

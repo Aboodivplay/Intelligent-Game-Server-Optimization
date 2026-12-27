@@ -11,6 +11,7 @@ for (const release of [...minecraftVersions].reverse()) version.add(new Option(r
 loader.value = minecraftLoaders.includes(query.get('loader')) ? query.get('loader') : 'Fabric';
 version.value = minecraftVersions.includes(query.get('version')) ? query.get('version') : minecraftVersions.at(-1);
 
+// [Sync] Update the download link for the selected Minecraft version and loader.
 function showDownload() {
   const name = loader.value;
   const game = version.value;

@@ -21,7 +21,7 @@ This guide follows the 18 functional requirements in Full Documentation GP2 Revi
 | FR15 | Pair using a short-lived host code, then use a revocable per-world credential. | Integrated world test covers automatic configuration and checks the paired host’s coordinates and terrain. The host can request a fresh code with `/igso code` once per minute. A paired world keeps sending samples while it waits for a new pairing. |
 | FR16 | Bound retries and queue size, count sampling gaps, suppress stale scores and block stale decisions. | Delivery and SQLite outage tests. Agent queue holds 120 samples in memory. The SQLite collector offers durable storage but does not relay controls. |
 | FR17 | Reduce distance by one chunk and restore its recorded value on the same launch. | Forge 1.20.1 dedicated only. SQL tests cover authorization and dispatch. The packaged Forge test checks expiry, one-chunk reduction, cooldown and restoration through the connector’s HTTP transport on a disposable dedicated world. Its local receiver supplies the permits. A hosted owner-to-agent demonstration remains open. |
-| FR18 | Practice in a clearly labeled, isolated simulation. | demo.html has no account client. Browser policy blocks network connections. Example values and decisions remain local. |
+| FR18 | Provide a clearly labeled, isolated simulation. | demo.html has no account client. Browser policy blocks network connections. Example values and decisions remain local. |
 
 ## Read an alert
 
@@ -29,7 +29,7 @@ Each forecast uses a continuous five-minute history. A slowdown begins when the 
 
 The trend baseline projects the change between the first and latest 30-second averages forward by five minutes. It scores the more concerning projection. A projected boundary yields 0.80. Scaling constants of 0.5 TPS and 5 ms are design choices. The learned alternative uses the current TPS deficit and mean tick time plus their projected changes. Neither score establishes causation. The [crash model](../ml/README.md) uses different labels and inputs.
 
-## Train and review
+## Model development and validation
 
 1. Use connector 2.4 and export training data regularly under Predictions. Collect at least three nonoverlapping world launches from one server. Each split needs eligible healthy windows and future events. Export before retention expires. Files contain up to 10,000 samples each.
 2. From the repository root, run `node ml/slowdown.mjs launch1.json launch2.json launch3.json > candidate.json` with Node 22. All files contribute to the dataset hash. Repeated sample IDs are deduplicated. Old samples lacking launch IDs are skipped. A gap ends a continuous segment.
@@ -53,7 +53,7 @@ Field acceptance still requires a recorded owner and observer session, a dedicat
 
 | Check | What happened | What remains |
 | --- | --- | --- |
-| FR02 and FR11 | The offline [threshold review](../ml/REVIEW.md) compared 50 settings on generated data. A quiet run returned no recommendation. | Collect separate launches and measure precision, recall, false alarms and lead time. Confirm notifications with an opted-in owner. |
+| FR02 and FR11 | The offline [threshold review](../ml/README.md#slowdown-model-evaluation) compared 50 settings on generated data. A quiet run returned no recommendation. | Collect separate launches and measure precision, recall, false alarms and lead time. Confirm notifications with an opted-in owner. |
 | FR14 and FR17 | The database accepted an owner decision, cancelled a pending change on override and processed simulated receipts for 8 → 7 → 8 chunks. The dashboard now distinguishes a sent request from a confirmed change. | Record the same sequence on a paired dedicated Forge 1.20.1 server through the hosted API. |
 | FR16 | Scores expire after three sample intervals. A failed control refresh removes the old action buttons. A read-only retry retrieves the latest decision. | Observe a long-running live connection, including a restart and an outage. |
 

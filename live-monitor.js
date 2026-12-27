@@ -1,6 +1,7 @@
 import {escapeHtml as safe} from './api.js?v=accounts-live-22';
 const titles={server_error:'Server exception',server_tick:'Exception during a server tick',ticking_entity:'Exception while updating an entity',ticking_block:'Exception while updating a block',watchdog:'Minecraft watchdog stopped an unresponsive server'};
 
+// [Sync] Render the available crash evidence for the selected server.
 export function crashPanel(data) {
   const mail=data.emailConfigured ? (data.emailEnabled===false?'Owner warning emails are off.':'Elevated risk triggers an email to the verified owner. Repeat emails are limited to one per 30 minutes.') : 'Warning email delivery is waiting for a verified sender.';
   const items=(data.crashes || []).map(r=>{
@@ -21,6 +22,7 @@ export function crashPanel(data) {
 }
 
 const mapMods={xaerominimap:["Xaero’s Minimap","xaeros-minimap"],xaeroworldmap:["Xaero’s World Map","xaeros-world-map"],journeymap:["JourneyMap","journeymap"]};
+// [Sync] Build the private player cards and map canvases.
 export function playersPanel(map,server,count) {
   const names=Object.entries(map?.addons||{}).filter(([id])=>mapMods[id]).map(([id,version])=>{
     const [label,slug]=mapMods[id];
@@ -55,6 +57,7 @@ export function playersPanel(map,server,count) {
   return '<section class="panel panel-pad"><h2>Live player map</h2><p>'+(Number.isInteger(count)?count+' online. ':'')+privacy+(map?.pages>1?' Showing group '+Number(map.page)+' of '+Number(map.pages)+'. Groups rotate with each new sample.':'')+'</p>'+(names.length?'<p>Installed on this host · '+names.join(' · ')+'</p>':'')+(cards?'<p>North is up. Each map covers 80 × 80 blocks. The checkerboard marks areas without map data.</p><div class="player-maps">'+cards+'</div>':'<p>'+(Array.isArray(map?.players)?'No visible players.':'Waiting for a current map from a linked connector.')+'</p>')+'</section>';
 }
 
+// [Sync] Decode the supplied terrain pixels and draw them on the map canvases.
 export function drawTerrain(root) {
   for (const canvas of root.querySelectorAll('canvas[data-xaero-pixels]:not([data-drawn])')) {
     const ctx=canvas.getContext('2d'), bytes=atob(canvas.dataset.xaeroPixels);
@@ -75,8 +78,10 @@ export function drawTerrain(root) {
   }
 }
 
+// [Sync] Prepare a waypoint export using the selected Xaero file format.
 export function exportWaypoint(player,pick,download,notify) {
   // Read only the header. It describes the columns supported by this host's Xaero version.
+  // [Async] Read the selected waypoint header before generating the export.
   pick.onchange=async()=>{
     try {
       const file=pick.files[0];

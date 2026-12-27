@@ -29,8 +29,10 @@ let sectionObserver = null;
 let refreshShared = null;
 const app = document.querySelector('#app');
 const modal = document.querySelector('#modal');
+// [Sync] Find the selected server in the latest dashboard response.
 const selectedServer = () => dashboard.servers.find(server => server.id === serverId);
 
+// [Sync] Show a status message and reset the timer that hides it.
 function toast(message) {
   const element = document.querySelector('#toast');
   element.textContent = message;
@@ -39,12 +41,14 @@ function toast(message) {
   toast.timer = setTimeout(() => element.classList.remove('show'), 4000);
 }
 
+// [Sync] Fill the shared dialog and bind its close action.
 function showModal(html) {
   document.querySelector('#modal-content').innerHTML = html;
   modal.showModal();
   modal.querySelector('[data-close]')?.addEventListener('click', () => modal.close());
 }
 
+// [Sync] Observe sections and animate them as they enter the viewport.
 function animateSections() {
   if (!('IntersectionObserver' in window)) return;
   document.body.classList.add('js-motion');
@@ -61,6 +65,7 @@ function animateSections() {
   document.querySelectorAll('.reveal, .world, .mc-panorama').forEach(element => sectionObserver.observe(element));
 }
 
+// [Async] Fetch the selected server and discard replies from older requests or sessions.
 async function loadDashboard() {
   const query = serverId ? '?server=' + encodeURIComponent(serverId) : '';
   const owner = user;
@@ -84,6 +89,7 @@ async function loadDashboard() {
   notifyEpisode(serverId,data.warning);
 }
 
+// [Sync] Notify the owner about a new warning when browser alerts are enabled.
 function notifyEpisode(id,warning){
   if(!id||!warning||!Number.isSafeInteger(warning.id)||document.hidden)return;
   try{
@@ -94,6 +100,7 @@ function notifyEpisode(id,warning){
   }catch{ /* Alert history is available when browser storage is disabled. */ }
 }
 
+// [Sync] Render the active tab and reconnect its controls after replacing the markup.
 function drawDashboard() {
   const server = selectedServer();
   const renderTab = {
@@ -140,6 +147,7 @@ function drawDashboard() {
   bindControls(main);
 }
 
+// [Async] Resolve the URL fragment and load the screen allowed by the current session.
 async function renderRoute() {
   const route = location.hash.slice(1) || 'home';
   document.body.classList.toggle('minecraft-theme', route === 'minecraft');
@@ -207,6 +215,7 @@ async function renderRoute() {
   window.scrollTo(0, 0);
 }
 
+// [Sync] Display recovery options for a failed workspace request.
 function showWorkspaceError(error) {
   if (error.status === 401 || error.code === 'mfa_required') {
     clearSession();
@@ -233,6 +242,7 @@ function showWorkspaceError(error) {
   }
 }
 
+// [Async] Submit the login or registration form and handle the next sign-in step.
 async function submitAuth(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -271,6 +281,7 @@ async function submitAuth(event) {
 }
 
 // A password or recovery link is only the first step for enrolled accounts.
+// [Sync] Store the signed-in account in UI state and choose the next screen.
 function finishLogin(account, recovery = false) {
   emailLinkMessage = '';
   if (account.authenticators?.length) {
@@ -283,6 +294,7 @@ function finishLogin(account, recovery = false) {
   location.hash = recovery ? 'reset-password' : 'games';
 }
 
+// [Async] End the pending sign-in and return to the login screen.
 async function cancelLogin() {
   pendingLogin = null;
   const revocation = api('/auth/logout', { method: 'POST' });
@@ -290,6 +302,7 @@ async function cancelLogin() {
   try { await revocation; } catch { toast('Signed out on this page.'); }
 }
 
+// [Async] Verify the second factor before entering the workspace.
 async function submitLoginCode(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -310,6 +323,7 @@ async function submitLoginCode(event) {
   }
 }
 
+// [Async] Save the replacement password through the recovery session.
 async function submitNewPassword(event) {
   event.preventDefault();
   const password = document.querySelector('#new-password').value;
@@ -328,8 +342,10 @@ async function submitNewPassword(event) {
   } catch (error) { errorBox.textContent = error.message; button.disabled = false; }
 }
 
+// [Sync] Open the reset form and register its asynchronous submission handler.
 function passwordResetDialog() {
   showModal('<h2>Reset your password.</h2><p>Enter your account email. If it is registered, you will receive a reset link.</p><form id="reset-form"><label for="reset-email">Email address</label><input id="reset-email" type="email" required autocomplete="email"><div id="reset-status" class="form-error" role="status"></div><div class="actions"><button class="button" type="button" data-close>Cancel</button><button class="button primary" type="submit">Send reset link</button></div></form>');
+  // [Async] Request a password reset email for the submitted address.
   document.querySelector('#reset-form').onsubmit = async event => {
     event.preventDefault();
     const button = event.currentTarget.querySelector('[type=submit]');
@@ -342,6 +358,7 @@ function passwordResetDialog() {
   };
 }
 
+// [Sync] Present the connector settings for private download.
 function showAgentConfig(server, key) {
   const config = agentConfig(server, key);
   showModal(`<h2>Save your agent configuration</h2>
@@ -354,11 +371,14 @@ function showAgentConfig(server, key) {
   };
 }
 
+// [Sync] Start pairing a new world without an existing server selection.
 function connectServer() {
   openWorldPairing(null);
 }
 
+// [Sync] Open the pairing form and register the callback that reloads the linked world.
 function openWorldPairing(server) {
+  // [Async callback] Load the linked world when the pairing callback receives its server ID.
   pairWorld({server, showModal, manual:server ? null : manualServer, connected:async id => {
     serverId = id;
     activeTab = 'Overview';
@@ -368,6 +388,7 @@ function openWorldPairing(server) {
   }});
 }
 
+// [Sync] Display the manual registration form and bind its submit handler.
 function manualServer() {
   showModal(`<h2>Connect a Minecraft server</h2>
     <p>Choose the software and Minecraft version already running on your server.</p>
@@ -378,6 +399,7 @@ function manualServer() {
       <div class="actions"><button type="button" class="button" data-close>Cancel</button>
       <button class="button primary" type="submit">Create connection</button></div>
     </form>`);
+  // [Async] Register a server and load its connector settings.
   document.querySelector('#new-server-form').onsubmit = async event => {
     event.preventDefault();
     const button = event.currentTarget.querySelector('[type="submit"]');
@@ -400,11 +422,13 @@ function manualServer() {
   };
 }
 
+// [Sync] Build a filename for a server export.
 function exportName(kind, id, extension) {
   const time = new Date().toISOString().replace(/:/g, '-');
   return `minecraft-${kind}-${id}-${time}.${extension}`;
 }
 
+// [Sync] Download the available telemetry in the selected format.
 function exportTelemetry(format) {
   if (!dashboard.telemetry.length) return toast('No recorded telemetry is available to export.');
   // Use the server that supplied the displayed rows, even during a server switch.
@@ -413,12 +437,14 @@ function exportTelemetry(format) {
   if (format === 'json') return download(name, JSON.stringify(rows, null, 2));
 
   const columns = ['serverId', 'timestamp', 'cpu', 'memory', 'tps', 'mspt', 'entities', 'players'];
+  // [Sync] Quote a CSV value and escape embedded quotation marks.
   const cell = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
   const csv = [columns.join(','), ...rows.map(row => columns.map(key => cell(row[key])).join(','))].join('\r\n');
   download(name, csv, 'text/csv;charset=utf-8');
 }
 
 // Capture the last visible action before asking for confirmation.
+// [Sync] Ask for confirmation before changing the visible audit history.
 function confirmClearAudit() {
   const latest = dashboard.audit.find(row => row.id && !row.cleared);
   if (!latest) return;
@@ -428,6 +454,7 @@ function confirmClearAudit() {
     <p role="alert"></p><div class="actions"><button class="button" data-close autofocus>Cancel</button>
     <button class="button primary" id="confirm-clear-audit">Clear history</button></div>`);
   const confirm = modal.querySelector('#confirm-clear-audit');
+  // [Async] Clear the visible audit list after the owner confirms.
   confirm.onclick = async () => {
     confirm.disabled = true;
     try {
@@ -453,6 +480,7 @@ function confirmClearAudit() {
   };
 }
 
+// [Sync] Attach event handlers to the newly rendered controls in this part of the page.
 function bindControls(scope = document) {
   const notices=scope.querySelector('#slowdown-notices');
   if(notices){
@@ -471,6 +499,7 @@ function bindControls(scope = document) {
   scope.querySelector('#account-security')?.addEventListener('click', () => {
     showAccountSecurity(user, { showModal, toast, onUpdate: account => { user = account; } });
   });
+  // [Async] Resend the account confirmation email.
   scope.querySelector('#resend-confirmation')?.addEventListener('click', async event => {
     const email = document.querySelector('#email');
     if (!email.reportValidity()) return;
@@ -493,6 +522,7 @@ function bindControls(scope = document) {
     input.type = input.type === 'password' ? 'text' : 'password';
     event.currentTarget.textContent = input.type === 'password' ? 'Show' : 'Hide';
   });
+  // [Async] Sign out and reset the workspace.
   scope.querySelector('#logout')?.addEventListener('click', async () => {
     try { await api('/auth/logout', { method: 'POST' }); }
     catch { toast('Signed out on this page. The service could not confirm session revocation.'); }
@@ -502,7 +532,9 @@ function bindControls(scope = document) {
       location.hash = 'login';
     }
   });
+  // [Sync] Switch to the chosen tab and render its content on click.
   scope.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => { activeTab = button.dataset.tab; drawDashboard(); });
+  // [Async] Load the selected server before drawing its dashboard.
   scope.querySelector('#server-select')?.addEventListener('change', async event => {
     serverId = event.target.value;
     try { await loadDashboard(); drawDashboard(); } catch (error) { showWorkspaceError(error); }
@@ -510,6 +542,7 @@ function bindControls(scope = document) {
   scope.querySelector('#manage-invites')?.addEventListener('click', () => manageInvites(selectedServer(), showModal, toast));
   scope.querySelector('#connect-server')?.addEventListener('click', connectServer);
   scope.querySelector('#first-server')?.addEventListener('click', connectServer);
+  // [Async] Retry loading the workspace after a failed request.
   scope.querySelector('#retry')?.addEventListener('click', async () => {
     const version = routeVersion;
     try {
@@ -525,6 +558,7 @@ function bindControls(scope = document) {
     drawDashboard();
     app.querySelector('#toggle-audit')?.focus();
   });
+  // [Async] Save the manual override and refresh the server state.
   scope.querySelector('#override')?.addEventListener('click', async () => {
     try {
       await api('/servers/' + serverId, { method: 'PATCH', body: JSON.stringify({ manualOverride: !selectedServer().manualOverride }) });
@@ -534,6 +568,7 @@ function bindControls(scope = document) {
   scope.querySelector('#pair-existing')?.addEventListener('click', () => openWorldPairing(selectedServer()));
   scope.querySelector('#rotate-key')?.addEventListener('click', () => {
     showModal('<h2>Replace the agent key?</h2><p>The current key will stop working immediately. Download the new configuration and replace it on your server to reconnect.</p><div class="actions"><button class="button" data-close>Cancel</button><button class="button danger" id="confirm-rotation">Replace key</button></div>');
+    // [Async] Rotate the connector credential and show the replacement configuration.
     document.querySelector('#confirm-rotation').onclick = async event => {
       event.currentTarget.disabled = true;
       try {
@@ -543,6 +578,7 @@ function bindControls(scope = document) {
       } catch (error) { toast(error.message); modal.close(); }
     };
   });
+  // [Async] Request the selected server’s training export.
   scope.querySelector('#export-training')?.addEventListener('click',async()=>{
     try {
       const data = await api('/servers/' + serverId + '/training');
@@ -551,6 +587,7 @@ function bindControls(scope = document) {
   });
   scope.querySelector('#label-incident')?.addEventListener('click',()=>{
     showModal('<h2>Label a confirmed server incident</h2><p>Record the observed failure time. Do not label client crashes as server crashes.</p><form id="incident-form"><label for="incident-kind">Incident</label><select id="incident-kind"><option value="severe_lag">Severe server lag</option><option value="crash">Server crash</option></select><label for="incident-time">Observed time (your local time)</label><input id="incident-time" type="datetime-local" required><div class="actions"><button class="button" type="button" data-close>Cancel</button><button class="button primary" type="submit">Save incident label</button></div></form>');
+    // [Async] Save the reported incident time and category.
     document.querySelector('#incident-form').onsubmit=async event=>{
       event.preventDefault();event.currentTarget.querySelector('[type=submit]').disabled=true;
       try{await api('/servers/'+serverId+'/incidents',{method:'POST',body:JSON.stringify({kind:document.querySelector('#incident-kind').value,occurredAt:new Date(document.querySelector('#incident-time').value).toISOString()})});modal.close();toast('Incident label saved.');}
@@ -560,6 +597,7 @@ function bindControls(scope = document) {
   scope.querySelector('#delete-server')?.addEventListener('click', () => {
     const server=selectedServer();
     showModal(`<h2>Delete ${safe(server.name)}?</h2><p>Permanently removes its saved telemetry, player access and agent key. Your Minecraft world remains on your server.</p><form id="delete-form"><label for="delete-name">Type the exact server name</label><input id="delete-name" autocomplete="off" required><div class="actions"><button class="button" type="button" data-close>Cancel</button><button class="button danger" type="submit">Permanently delete connection</button></div></form>`);
+    // [Async] Remove the confirmed server link and reload the remaining servers.
     document.querySelector('#delete-form').onsubmit=async event=>{
       event.preventDefault();const name=document.querySelector('#delete-name').value;
       if(name!==server.name)return toast('The server name does not match.');
@@ -568,6 +606,7 @@ function bindControls(scope = document) {
       catch(error){toast(error.message);modal.close();}
     };
   });
+  // [Async] Save the policy fields and reload the server settings.
   scope.querySelector('#policy-form')?.addEventListener('submit', async event => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -579,6 +618,7 @@ function bindControls(scope = document) {
 }
 
 // Refresh only the live workspace. Do not erase forms or let an API failure leave stale live readings.
+// [Async] Refresh the visible workspace without overlapping an earlier request.
 setInterval(async () => {
   if (['Predictions','Live players'].includes(activeTab) && location.hash==='#minecraft') return;
   if (refreshShared && !document.hidden) return refreshShared();
@@ -586,6 +626,7 @@ setInterval(async () => {
   if (document.activeElement?.closest('.workspace-main button:focus-visible, input, select, textarea')) return;
   requestInProgress = true;
   const tab = activeTab;
+  // [Sync] Check that a refresh still belongs to the visible tab.
   const stillViewing = () => location.hash === '#minecraft' && activeTab === tab && !modal.open;
   try { await loadDashboard(); if (stillViewing()) drawDashboard(); }
   catch (error) { if (stillViewing()) showWorkspaceError(error); }
@@ -608,6 +649,7 @@ let monitorTick = 0;
 let monitorBusy = false;
 
 // Preserve expanded reports and terrain canvases when the returned content is unchanged.
+// [Sync] Replace the panel only when its rendered content changes.
 function updatePanel(panel, html) {
   // A tab switch can remove the panel before its response arrives.
   if (!panel || renderedPanels.get(panel) === html) return;
@@ -629,6 +671,7 @@ function updatePanel(panel, html) {
 }
 
 // Fetch only the selected owner's active live view.
+// [Async] Refresh live predictions or maps without applying a late response to another view.
 async function refreshMonitor() {
   // Record who requested this update and which server it belongs to.
   const owner = user, id = serverId;
@@ -660,6 +703,7 @@ async function refreshMonitor() {
   // Include crash history every fifth prediction poll.
   const reports = predicting && monitorTick++ % 5 === 0;
   // Discard results after navigation, account changes or a new server selection.
+  // [Sync] Check that the original panel, server and user are still active.
   const current = () => owner === user && id === serverId && location.hash === '#minecraft' && panel.isConnected;
   // Lock the poll until its request finishes.
   monitorBusy = true;
@@ -700,6 +744,7 @@ async function refreshMonitor() {
   }
 }
 // Match the connector's default sampling interval.
+// [Sync] Update reading age and start an asynchronous live-panel refresh.
 setInterval(() => {
   if (!document.hidden) updateOverviewAge(app);
   refreshMonitor();
@@ -716,6 +761,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 modal.addEventListener('close', () => document.querySelector('#modal-content').replaceChildren());
+// [Async] Restore the account or handle an email link before routing the first page.
 async function start() {
   const emailAction = await readEmailAction();
   if (emailAction?.user) {

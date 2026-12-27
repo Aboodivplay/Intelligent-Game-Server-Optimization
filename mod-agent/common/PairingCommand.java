@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** A private command response is delivered directly to the invoking operator. */
 final class PairingCommand {
+    // [Sync] Register the pairing command and its access check.
     static void register(CommandDispatcher<CommandSourceStack> dispatcher, WorldLink link) {
         dispatcher.register(Commands.literal("igso").requires(PairingCommand::allowed)
                 .then(Commands.literal("code").executes(context -> {
@@ -28,6 +29,7 @@ final class PairingCommand {
                 })));
     }
 
+    // [Sync] Check whether the command source is permitted to request pairing.
     static boolean allowed(CommandSourceStack source) {
         MinecraftServer server = source.getServer();
         if (server == null) return false;

@@ -1,17 +1,21 @@
 import { escapeHtml as safe } from './api.js?v=accounts-live-22';
 
+// [Sync] Render the project identity used in page headers.
 export function brand() {
   return '<a class="brand" href="#home"><span>INTELLIGENT GAME<span>SERVER OPTIMIZATION</span></span></a>';
 }
 
+// [Sync] Build the site navigation for the current account state.
 export function header(user) {
   return `<header class="site-header">${brand()}<nav aria-label="Main navigation"><a href="#home">Home</a><a href="#capabilities">Capabilities</a><a href="#how-it-works">How it works</a><a href="#development">Under development</a><a href="#project">The project</a></nav><button class="button small" data-open="${user ? 'games' : 'login'}">${user ? 'Open workspace' : 'Log in'} <span>↗</span></button></header>`;
 }
 
+// [Sync] Render the shared page footer.
 export function footer() {
   return `<footer><div>${brand()}<p>A graduation project at the University of Petra.<br>Built for server administrators. Starting with Minecraft.</p></div><div><a href="downloads.html">Download the monitoring mod</a><a href="#project">Project & scope</a><a href="#development">Under development</a><a href="#login" data-open="login">Administrator login</a></div><small>Independent academic project. Not affiliated with Mojang or Microsoft.<br>© ${new Date().getFullYear()} Intelligent Game Server Optimization</small></footer>`;
 }
 
+// [Sync] Build the decorative Minecraft landscape.
 function minecraftScene() {
   return `<figure class="world">
     <div class="world-frame">
@@ -26,6 +30,7 @@ function minecraftScene() {
   </figure>`;
 }
 
+// [Sync] Describe features under development.
 function developmentSection() {
   const milestones = [
     ['Five-minute predictions and alerts', 'Evaluate the saved forecasts against real incidents and test delivery with a verified email sender. Compare the trend baseline with a reviewed model on independent world launches.'],
@@ -41,6 +46,7 @@ function developmentSection() {
     ).join('')}</div></section>`;
 }
 
+// [Sync] Assemble the public home page.
 export function landing(user) {
   return `${header(user)}<main id="content">
     <section class="hero section-width"><div class="hero-copy"><div class="eyebrow"><span class="tiny-square"></span> MINECRAFT SERVER MONITORING</div><h1>Inside your<br><span>Minecraft server.</span></h1><p>See how CPU load, memory and tick rate change as players join and your world grows. Connect your Minecraft server to start recording.</p><div class="hero-actions"><button class="button primary" data-open="${user ? 'games' : 'signup'}">Start monitoring <span>↗</span></button><a class="text-link" href="#how-it-works">See how it works <span>↓</span></a></div></div>${minecraftScene()}</section>
@@ -53,6 +59,7 @@ export function landing(user) {
   </main>${footer()}`;
 }
 
+// [Sync] Render the available game choices.
 export function gameCards(interactive) {
   const tag = interactive ? 'button' : 'article';
   const action = interactive ? 'type="button" data-game="minecraft"' : '';
@@ -63,11 +70,13 @@ export function gameCards(interactive) {
   </${tag}>`;
 }
 
+// [Sync] Build the game selection screen.
 export function gameSelection(user) {
   return `${header(user)}<main id="content" class="section-width selection"><div class="eyebrow"><span class="live-dot"></span> YOUR WORKSPACE</div><h1>Choose your <span>world.</span></h1><p>Welcome, ${safe(user.name)}. Open Minecraft to manage your servers.</p>${gameCards(true)}<p><a class="button" href="#shared">Shared servers · Redeem invitation</a></p><div class="selection-footer"><span>Each server has its own connection and version setting.</span><div class="account-links">${user.authenticators ? '<button class="text-link" id="account-security">Account security</button>' : ''}<button class="text-link" id="logout">Log out ↗</button></div></div></main>${footer()}`;
 }
 
 
+// [Sync] Wrap account forms in the shared sign-in layout.
 function authLayout(title, description, body) {
   return `<main class="auth-layout" id="content">
     <section class="auth-story">
@@ -84,6 +93,7 @@ function authLayout(title, description, body) {
   </main>`;
 }
 
+// [Sync] Render the login or registration form.
 export function authPage(signup = false) {
   const nameField = `<label for="name">Display name (optional)</label>
     <input id="name" name="name" autocomplete="nickname" maxlength="80" placeholder="A nickname is fine">`;
@@ -112,6 +122,7 @@ export function authPage(signup = false) {
       <a href="#${signup ? 'login' : 'signup'}">${signup ? 'Log in' : 'Create an account'}</a></p>`);
 }
 
+// [Sync] Build the one-time verification code inputs.
 export function codeFields() {
   return `<label for="auth-code">Six-digit code</label>
     <input id="auth-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
@@ -119,6 +130,7 @@ export function codeFields() {
     <button class="button primary full" type="submit">Verify code</button>`;
 }
 
+// [Sync] Render the authenticator challenge screen.
 export function verificationPage(factors) {
   const options = factors.map(factor => `<option value="${safe(factor.id)}">${safe(factor.name)}</option>`).join('');
   return authLayout('Verify your login', 'Enter the current code from your authenticator app.',
@@ -127,6 +139,7 @@ export function verificationPage(factors) {
      </form><button class="text-link" id="cancel-login">Back to login</button>`);
 }
 
+// [Sync] Render the password recovery form.
 export function passwordChangePage() {
   return authLayout('Choose a new password', 'Use a unique passphrase of at least 12 characters.',
     `<form id="new-password-form">

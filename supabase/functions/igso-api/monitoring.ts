@@ -5,10 +5,13 @@ import { predictServerRisk } from './prediction.js';
 const key = Deno.env.get('RESEND_API_KEY'), from = Deno.env.get('IGSO_ALERT_FROM');
 export const mailReady = Boolean(key && from);
 const fiveMinutes = 300000;
+// [Sync] Return monitoring data or raise a storage error.
 function data(result:any) { if (result.error) throw new Error('Monitoring storage unavailable'); return result.data; }
+// [Sync] Reject malformed diagnostic data with HTTP 400.
 function invalid():never { throw Object.assign(new Error('Invalid diagnostic data.'),{status:400}); }
 
 // These locations are stored separately from telemetry and training exports. Ignore unrecognized fields.
+// [Sync] Validate the private player snapshot before storing its permitted fields.
 export function privateMap(value:any) {
   if (!value) return null;
   if (!Array.isArray(value.players) || value.players.length>32) return null;
@@ -46,14 +49,17 @@ export function privateMap(value:any) {
   return {players,addons,hostPaired,page,pages};
 }
 
+// [Async] Validate and store a crash report for the linked server.
 export async function recordCrash(db:any,s:any,body:any) {
   const time=Date.parse(body.timestamp);
   if (!/^[a-f0-9]{64}$/.test(body.reportId) || !Number.isFinite(time) || time>Date.now()+5000 || time<Date.now()-30*86400000 ||
     !['server_error','ticking_entity','ticking_block','watchdog','server_tick'].includes(body.category)) invalid();
+  // [Sync] Check the length and format of each diagnostic token.
   function tokens(list:any,max:number) {
     if (!Array.isArray(list) || list.length>max || !list.every(x=>typeof x==='string' && /^[\w.$]{1,240}$/.test(x))) invalid();
     return list;
   }
+  // [Sync] Check that the identifier uses the Minecraft namespace and path format.
   const identifier=(s:any)=>typeof s==='string' && /^[a-z0-9_.-]{1,60}:[a-z0-9_./-]{1,80}$/.test(s) ? s : undefined;
   const excerpt={category:body.category,exceptions:tokens(body.exceptions,6),frames:tokens(body.frames,8),
     missingAttribute:identifier(body.missingAttribute),entityType:identifier(body.entityType)};
@@ -63,6 +69,7 @@ export async function recordCrash(db:any,s:any,body:any) {
 
 // One small window per recently active server; the database remains authoritative on cold starts or gaps.
 const windows=new Map<string,any[]>();
+// [Async] Retrieve the readings needed for the current prediction window.
 async function windowFor(db:any,id:string,row:any) {
   let rows=windows.get(id);
   const t=Date.parse(row.timestamp), prior=Date.parse(rows?.at(-1)?.timestamp || '');
@@ -77,6 +84,7 @@ async function windowFor(db:any,id:string,row:any) {
   return rows;
 }
 
+// [Async] Score eligible data and persist the forecast with its observation.
 export async function saveReading(db:any,server:any,row:any,map:any) {
   const fresh=Date.now()-Date.parse(row.timestamp)<3000*row.intervalSeconds;
   const [rows,cfg]=fresh?await Promise.all([windowFor(db,server.id,row),db.from('igso_control').select('model').eq('server_id',server.id).maybeSingle()]):[[],{data:null}];
@@ -88,6 +96,7 @@ export async function saveReading(db:any,server:any,row:any,map:any) {
   if (job) await notifyOwner(db,server,job);
 }
 
+// [Async] Process a claimed warning and record the email delivery outcome.
 async function notifyOwner(db:any,server:any,job:any) {
   try {
     const {data:account,error}=await db.auth.admin.getUserById(server.owner_id);
@@ -102,6 +111,7 @@ async function notifyOwner(db:any,server:any,job:any) {
 }
 
 // Both owner routes must check the verified account before using the privileged database client.
+// [Async] Verify ownership before returning forecasts, private maps and permitted reports.
 export async function monitorView(db:any, s:any, viewerId:string, withReports:boolean) {
   // A missing identity or a different owner must never reach the private map query.
   if (!viewerId || s.owner_id !== viewerId) throw Object.assign(new Error('Server not found.'), {status:404});

@@ -15,6 +15,7 @@ const allowedOrigin = 'https://aboodivplay.github.io';
 // Keep owner_id for the private monitor check. presentServer selects the public dashboard fields.
 const serverFields = 'id,owner_id,name,threshold,manual_override,last_seen,minecraft_version,loader,sample_interval,risk_email';
 
+// [Sync] Build a JSON response with the requested HTTP status and origin headers.
 function reply(data: unknown, status = 200, origin = '') {
   return new Response(JSON.stringify(data), { status, headers: {
     'Content-Type': 'application/json',
@@ -31,10 +32,12 @@ function reply(data: unknown, status = 200, origin = '') {
   } });
 }
 
+// [Sync] Stop request processing with an error and the intended HTTP status.
 function reject(message: string, status = 400): never {
   throw Object.assign(new Error(message), { status });
 }
 
+// [Async] Read the request body and parse its JSON.
 async function body(request: Request) {
   if (!request.headers.get('content-type')?.startsWith('application/json')) reject('JSON is required.', 415);
   const reader = request.body?.getReader();
@@ -57,27 +60,32 @@ async function body(request: Request) {
   } catch { reject('Invalid JSON.'); }
 }
 
+// [Async] Compute the SHA-256 digest of the supplied credential value.
 async function hash(value: string) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// [Sync] Generate a random connector credential.
 function newKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// [Sync] Return the database result or stop on a storage error.
 function checked(result: { error: unknown; data: any }) {
   if (result.error) reject('The request could not be completed.', 500);
   return result.data;
 }
 
 // Older clients omit the target. Their saved connections can pick a release later.
+// [Sync] Reject unsupported Minecraft releases.
 function checkMinecraftVersion(version: unknown) {
   if (version !== undefined && (typeof version !== 'string' || !minecraftVersions.includes(version))) {
     reject('Choose a listed Minecraft Java release from 1.20.1 through 26.3.');
   }
 }
 
+// [Sync] Select the dashboard fields and calculate the connection status.
 function presentServer(server: any) {
   return {
     id: server.id, name: server.name, threshold: server.threshold, minecraftVersion: server.minecraft_version, loader: server.loader, intervalSeconds: server.sample_interval,
@@ -86,10 +94,12 @@ function presentServer(server: any) {
   };
 }
 
+// [Async] Save an account activity entry for the owner.
 async function recordAudit(owner: string, action: string, detail: string) {
   checked(await admin.from('igso_audit').insert({ owner_id: owner, action, detail }));
 }
 
+// [Sync] Check the types and ranges of the submitted performance metrics.
 function validateSample(sample: any) {
   for (const [key, maximum] of Object.entries({ cpu: 100, memory: 100, tps: 20, entities: 10000000, players: 1000000 })) {
     if(key==='cpu' && sample.cpu===null)continue;
@@ -107,6 +117,7 @@ function validateSample(sample: any) {
 const shareScopes = ['overview', 'history', 'players'];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// [Sync] Validate the sections an owner grants to an observer.
 function selectedScopes(value: unknown) {
   if (!Array.isArray(value) || !value.length || value.length > 3 || value.some(s => !shareScopes.includes(s))) {
     reject('Choose at least one valid dashboard section.');
@@ -114,11 +125,13 @@ function selectedScopes(value: unknown) {
   return [...new Set(value)];
 }
 
+// [Sync] Reject loader names outside the supported list.
 function checkLoader(loader: unknown) {
   if (typeof loader !== 'string' || !minecraftLoaders.includes(loader)) reject('Choose Forge or Fabric as the server software.');
 }
 
 // The database stores the code hash. Only the original invitation response contains the code.
+// [Async] Handle invitations and restrict shared reads to the granted sections.
 async function invitationRoutes(request: Request, path: string, user: any, origin: string, userClient: typeof admin) {
   if (path === '/shared' && request.method === 'GET') {
     const rows = checked(await admin.from('igso_invitations').select('server_id,igso_servers(name)').eq('member_id', user.id));
@@ -160,6 +173,7 @@ async function invitationRoutes(request: Request, path: string, user: any, origi
   if (!uuid.test(serverId) || (inviteId && !uuid.test(inviteId))) reject('Invitation not found.',404);
   const owned = checked(await userClient.from('igso_servers').select('id').eq('id',serverId).eq('owner_id',user.id).maybeSingle());
   if (!owned) reject('Server not found.',404);
+  // [Sync] Create a query builder for the invitation table.
   const invites = () => admin.from('igso_invitations');
   if (!inviteId && request.method === 'GET') {
     const rows = checked(await invites().select('id,recipient_email,scopes,expires_at,member_id').eq('server_id',serverId).order('recipient_email'));
@@ -185,6 +199,7 @@ async function invitationRoutes(request: Request, path: string, user: any, origi
   reject('Method not allowed.',405);
 }
 
+// [Async] Validate and deduplicate a reading before scoring and checking for a control permit.
 async function modSample(sample:any, server:any, credential:string, origin:string) {
   validateSample(sample);
   const time = typeof sample.timestamp==='string' ? Date.parse(sample.timestamp) : NaN;
@@ -218,6 +233,7 @@ async function modSample(sample:any, server:any, credential:string, origin:strin
   return response;
 }
 
+// [Async] Route each HTTP request and check the credentials required by that route.
 Deno.serve(async request => {
   const origin = request.headers.get('origin') || '';
   try {
@@ -225,6 +241,7 @@ Deno.serve(async request => {
     if (request.method === 'OPTIONS') return reply({}, 200, origin);
     const path = new URL(request.url).pathname.split('/igso-api')[1] || '/';
     const token = request.headers.get('authorization')?.replace(/^Bearer /, '') || '';
+    // [Returns a Promise] Return the world pairing request for the current caller.
     const pairing = (actor: string | null) => worldPairing(request,path,token,actor,{
       admin, body, hash, checked, reject, checkLoader, checkMinecraftVersion,
       reply: (data: unknown, status: number) => reply(data,status,origin),
@@ -293,6 +310,7 @@ Deno.serve(async request => {
       if(b.op==='candidate'){
         if(!modelValid(arg) || arg.serverId!==id || arg.threshold!==0.8)reject('Candidate needs matching server, valid coefficients and at least 80% event precision and recall in validation and test.');
         const seen=new Set<string>();
+        // [Sync] Validate split metrics and reject reused launch identifiers.
         const summary=(r:any)=>{
           if(!r || !Array.isArray(r.launches) || !r.launches.length || r.launches.length!==r.sessions || r.launches.length>500)reject('Missing launch identifiers.');
           for(const launch of r.launches){if(typeof launch!=='string'||!uuid.test(launch)||seen.has(launch.toLowerCase()))reject('Splits must use distinct launches.');seen.add(launch.toLowerCase());}

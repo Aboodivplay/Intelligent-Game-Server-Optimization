@@ -25,11 +25,13 @@ final class XaeroTerrain implements AutoCloseable {
     private final Map<Path, XaeroRegion> regions = new LinkedHashMap<>(16, .75f, true);
     private final Map<Path, Long> modified = new LinkedHashMap<>();
 
+    // [Sync] Initialize the region cache for this world save.
     XaeroTerrain(Path save) {
         String world = save.toAbsolutePath().normalize().getFileName().toString();
         roots = new Path[]{Path.of("xaero","world-map",world), Path.of("XaeroWorldMap",world)};
     }
 
+    // [Sync] Use cached terrain immediately and schedule missing map work on the I/O worker.
     synchronized void attach(JsonObject card, int size) {
         String dimension = card.get("dimension").getAsString();
         String folder;
@@ -63,6 +65,7 @@ final class XaeroTerrain implements AutoCloseable {
         } catch (java.util.concurrent.RejectedExecutionException busy) { next.remove(key); }
     }
 
+    // [Sync on worker] Load the requested map region through the local cache.
     private XaeroRegion region(String folder,int x,int z) {
         for (Path root : roots) {
             Path path = root.resolve(folder).resolve("cache_1").resolve(x+"_"+z+".xwmc");
@@ -86,6 +89,7 @@ final class XaeroTerrain implements AutoCloseable {
         return null;
     }
 
+    // [Sync on worker] Assemble a square terrain image around the requested coordinates.
     private JsonObject crop(String folder,int left,int top,int size) {
         XaeroRegion[][] area=new XaeroRegion[2][2];
         for (int z=top>>9;z<=(top+79)>>9;z++) for (int x=left>>9;x<=(left+79)>>9;x++)
@@ -119,6 +123,7 @@ final class XaeroTerrain implements AutoCloseable {
         return out;
     }
 
+    // [Sync] Stop background region processing and release cached map data.
     @Override public synchronized void close() {
         io.shutdownNow();
         crops.clear();

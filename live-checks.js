@@ -1,4 +1,5 @@
 // Check the measurement time even when the next network request is still pending.
+// [Sync] Hide expired scores before the next network response arrives.
 export function currentForecast(prediction, seconds=1, now=Date.now()){ // # Check the two cards against the same clock.
   for(const card of [prediction, prediction?.slowdown]){ // # Inspect both the crash score and the slowdown score.
     if(card?.state!=='ready') continue; // # A waiting card has no active score to expire.
@@ -9,6 +10,7 @@ export function currentForecast(prediction, seconds=1, now=Date.now()){ // # Che
 } // # End the freshness check.
 
 // Explain what the server has actually confirmed about a distance request.
+// [Sync] Translate an action receipt into a readable execution result.
 export function receiptMessage(action){ // # Translate the latest decision into a next step for the owner.
   if(!action) return 'No changes requested yet.'; // # A new world has no action history.
   if(action.status==='applied'){ // # Compare the recorded outcome with the requested setting.

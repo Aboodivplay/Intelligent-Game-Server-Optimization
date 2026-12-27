@@ -19,6 +19,7 @@ for(const name of process.argv.slice(review?3:2)){ // # Skip the optional flag a
     group.set(row.sampleId,row);
   }
 }
+// [Sync] Pair past-only features with future confirmed slowdown labels.
 function windows(rows) {
   const events=onsets(rows), out=[];
   for(let i=0;i<rows.length;i++){
@@ -46,6 +47,7 @@ if(groups.length<3)throw Error('Need at least three independent world launches w
 for(let i=1;i<groups.length;i++)if(groups[i].start<=groups[i-1].end)throw Error('Overlapping launches');
 const n=Math.max(1,Math.floor(groups.length/5));
 const test=groups.splice(-n),validation=groups.splice(-n);
+// [Sync] Combine eligible examples and require both labels in this split.
 function rows(set){
   const a=set.flatMap(g=>g.parts.flatMap(p=>p.out));
   if(!a.some(r=>r.y) || !a.some(r=>!r.y))throw Error('Each split needs positive and negative windows');

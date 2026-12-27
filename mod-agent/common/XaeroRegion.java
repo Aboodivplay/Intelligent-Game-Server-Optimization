@@ -11,6 +11,7 @@ import java.util.zip.ZipFile;
 final class XaeroRegion {
     private final byte[][] tiles = new byte[64][];
 
+    // [Sync] Load the bounded terrain tiles from a cached region archive.
     static XaeroRegion read(Path file) throws IOException {
         if (Files.size(file) > 8_000_000) throw new IOException("Oversized map region");
         try (ZipFile zip = new ZipFile(file.toFile())) {
@@ -47,6 +48,7 @@ final class XaeroRegion {
         }
     }
 
+    // [Sync] Decode the stored terrain colors for a map tile.
     private static byte[] readColors(DataInputStream input, int major) throws IOException {
         final int length=64*64*4;
         if (major == 1) {
@@ -71,11 +73,13 @@ final class XaeroRegion {
         return rgba;
     }
 
+    // [Sync] Reject a region field outside its allowed range.
     private static int bounded(int n, int max) throws IOException {
         if (n < 0 || n > max) throw new IOException("Invalid Xaero palette");
         return n;
     }
 
+    // [Sync] Look up the cached color at a region coordinate.
     int pixel(int x, int z) {
         byte[] tile = tiles[((x & 511) >> 6) + ((z & 511) >> 6) * 8];
         if (tile == null || tile.length == 0) return 0;

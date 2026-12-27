@@ -12,9 +12,11 @@ final class DistanceControl {
     private int restoreFrom, restoreTo;
     private boolean verified;
 
+    // [Sync] Report whether a manual reduction and restoration have been verified.
     boolean verified() { return verified; }
 
     // The response is a fixed set of numbers and identifiers. No game commands are accepted.
+    // [Sync] Validate the permit, apply the allowed distance and verify the result by reading it back.
     void accept(String instruction, IntSupplier read, IntConsumer write, long now, long monotonic) {
         if (instruction == null || instruction.length()>220) return;
         String[] v=instruction.split(",",-1);

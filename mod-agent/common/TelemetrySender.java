@@ -19,6 +19,7 @@ final class TelemetrySender implements AutoCloseable {
     final java.util.concurrent.atomic.AtomicBoolean slowLink = new java.util.concurrent.atomic.AtomicBoolean();
     final java.util.concurrent.atomic.AtomicReference<String> instruction=new java.util.concurrent.atomic.AtomicReference<>();
 
+    // [Sync] Initialize the queue and start the background delivery thread.
     TelemetrySender(LinkSettings settings) {
         this.settings = settings;
         interval=settings.seconds;
@@ -27,6 +28,7 @@ final class TelemetrySender implements AutoCloseable {
         worker.start();
     }
 
+    // [Sync] Enqueue a sample without waiting for HTTP and discard the oldest entry if full.
     void offer(String json) {
         if (!running || waiting.offer(json)) return;
         // Keep recent readings when an outage fills the queue.
@@ -35,6 +37,7 @@ final class TelemetrySender implements AutoCloseable {
         warn("Telemetry queue full. Dropped the oldest waiting sample.");
     }
 
+    // [Sync] Limit repeated warnings from the delivery worker.
     private synchronized void warn(String message) {
         long now = System.nanoTime();
         if (nextWarning != 0 && now - nextWarning < 0) return;
@@ -42,10 +45,12 @@ final class TelemetrySender implements AutoCloseable {
         nextWarning = now + TimeUnit.MINUTES.toNanos(1);
     }
 
+    // [Sync] Send one diagnostic payload and return the HTTP status.
     static int post(LinkSettings settings, byte[] payload) throws IOException {
         return send(settings,payload,null);
     }
 
+    // [Sync on worker] Perform a blocking HTTP exchange and capture any returned instruction.
     private static int send(LinkSettings settings, byte[] payload, TelemetrySender receiver) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) settings.endpoint.toURL().openConnection();
         try {
@@ -79,6 +84,7 @@ final class TelemetrySender implements AutoCloseable {
         }
     }
 
+    // [Sync on worker] Drain the queue on the worker thread and retry the same payload when needed.
     private void run() {
         boolean announced = false;
         try {
@@ -122,6 +128,7 @@ final class TelemetrySender implements AutoCloseable {
         }
     }
 
+    // [Sync] Interrupt delivery and clear the waiting queue.
     @Override public void close() {
         running = false;
         worker.interrupt();

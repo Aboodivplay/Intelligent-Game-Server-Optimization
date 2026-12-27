@@ -22,6 +22,7 @@ TARGET = "crash_within_5min"
 THRESHOLD = 0.8
 
 
+# [Sync] Load the recurrent weights from the saved model.
 def read_encoder(folder):
     """Keep the trained memory gates and hidden layer. Select the six measured input rows by name."""
     config = json.loads((folder / "models/config.json").read_text())
@@ -31,6 +32,7 @@ def read_encoder(folder):
     with tempfile.TemporaryDirectory() as directory, zipfile.ZipFile(checkpoint) as archive:
         weights = archive.extract("model.weights.h5", directory)
         with pyfive.File(weights) as h5:
+            # [Sync] Load one named array from the saved encoder.
             def read(path):
                 return np.array(h5["layers/" + path][:], dtype=np.float32)
             kernel = read("lstm/cell/vars/0")[rows]
@@ -42,10 +44,12 @@ def read_encoder(folder):
     return kernel, recurrent, bias, hidden, offset
 
 
+# [Sync] Map a bounded model input to a score between zero and one.
 def sigmoid(x):
     return 1 / (1 + np.exp(-np.clip(x, -60, 60)))
 
 
+# [Sync] Convert measurement sequences into recurrent feature vectors.
 def encode(windows, encoder):
     """Run the saved Keras LSTM with fresh state for each five-minute observation window."""
     kernel, recurrent, bias, hidden, offset = encoder
@@ -59,6 +63,7 @@ def encode(windows, encoder):
     return np.maximum(h @ hidden + offset, 0)
 
 
+# [Sync] Build normalized sequences and labels for one data split.
 def windows_for_split(frame, mean, scale, encoder):
     encoded, targets, sessions = [], [], []
     for name, group in frame.groupby("session_id"):
@@ -81,6 +86,7 @@ def windows_for_split(frame, mean, scale, encoder):
     return np.concatenate(encoded), np.array(targets), np.array(sessions)
 
 
+# [Sync] Fit the crash classifier on the encoded training examples.
 def fit_output(features, labels):
     """Fit a regularized logistic output to the five-minute labels using training sessions only."""
     mean = features.mean(axis=0, dtype=np.float64)
@@ -101,6 +107,7 @@ def fit_output(features, labels):
     return kernel, float(weights[-1] - mean @ kernel)
 
 
+# [Sync] Measure classifier performance for the supplied sessions.
 def evaluate(features, labels, sessions, head, bias):
     scores = sigmoid(features @ head + bias)
     flagged = scores >= THRESHOLD
@@ -120,6 +127,7 @@ def evaluate(features, labels, sessions, head, bias):
                 crash_sessions=len(set(sessions[labels==1])))
 
 
+# [Sync] Adapt the crash model and export the resulting parameters.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)

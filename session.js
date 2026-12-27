@@ -11,6 +11,7 @@ let refreshRequest = null;
 let sessionVersion = 0;
 const EMAIL_PROOF_KEY = 'igso-email-proof';
 
+// [Async] Prepare a verifier and challenge for an email authentication flow.
 async function emailProof(type) {
   // A short-lived PKCE verifier is not an account session or user information.
   // It binds an email link to the browser that requested it and prevents login
@@ -26,10 +27,12 @@ async function emailProof(type) {
   return { code_challenge: challenge, code_challenge_method: 's256' };
 }
 
+// [Sync] Read the remembered session from browser storage.
 function savedSession() {
   try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { return null; }
 }
 
+// [Sync] Restore the saved account tokens to the current session.
 function restore(saved) {
   if (!saved || typeof saved.access !== 'string' || typeof saved.refresh !== 'string' || !Number.isFinite(saved.expires)) return false;
   accountId = saved.owner || '';
@@ -49,10 +52,13 @@ if (typeof window !== 'undefined') window.addEventListener('storage', event => {
   } else if (priorAccount!==accountId) { window.location.reload(); }
 });
 
+// [Sync] Check whether the public authentication settings are present.
 export const authConfigured = () => /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.supabaseUrl) && !!config.publishableKey;
 
+// [Sync] Report whether this browser remembers a sign-in.
 export function hasSavedSession() { return remembered; }
 
+// [Sync] Remove cached credentials and clear the remembered session.
 export function clearSession() {
   accountId = '';
   remembered = false;
@@ -64,6 +70,7 @@ export function clearSession() {
   expiresAt = 0;
 }
 
+// [Sync] Apply returned credentials and persist them when requested.
 function acceptSession(result, persist = remembered) {
   if (!result.access_token || !result.user?.id) throw new Error('The account service returned an incomplete session. Please sign in again.');
   accountId = result.user.id;
@@ -74,6 +81,7 @@ function acceptSession(result, persist = remembered) {
   if (persist) try { localStorage.setItem(SESSION_KEY,JSON.stringify({owner:accountId,access:accessToken,refresh:refreshToken,expires:expiresAt})); } catch { remembered=false; }
 }
 
+// [Async] Send an authentication request and translate service errors for the caller.
 export async function authRequest(path, options = {}, token = '') {
   if (!authConfigured()) throw new Error('Account access is being configured. Please try again once setup is complete.');
   let response;
@@ -118,6 +126,7 @@ export async function authRequest(path, options = {}, token = '') {
   return result || {};
 }
 
+// [Sync] Select the account fields needed by the interface.
 function publicUser(user) {
   const factors = (user.factors || []).filter(factor => factor.status === 'verified' && factor.factor_type === 'totp');
   return {
@@ -128,6 +137,7 @@ function publicUser(user) {
   };
 }
 
+// [Async] Submit account credentials and process the returned session.
 export async function authenticate(mode, fields) {
   const email = fields.email.trim().toLowerCase();
   const password = fields.password;
@@ -150,6 +160,7 @@ export async function authenticate(mode, fields) {
   return { user: publicUser(result.user) };
 }
 
+// [Async] Return a usable access token, sharing a pending refresh when necessary.
 export async function sessionToken() {
   if (!accessToken) return '';
   if (Date.now() < expiresAt - 60000) return accessToken;
@@ -158,6 +169,7 @@ export async function sessionToken() {
     // A refresh from an earlier login must never restore a signed-out account.
     const version = sessionVersion;
     const previous = refreshToken;
+    // [Async] Exchange the saved refresh token for current session credentials.
     const refresh = async () => {
       if (remembered) {
         const saved=savedSession();
@@ -180,6 +192,7 @@ export async function sessionToken() {
   return accessToken;
 }
 
+// [Async] Load the account associated with the current access token.
 export async function currentUser() {
   const token = await sessionToken();
   if (!token) return null;
@@ -187,12 +200,14 @@ export async function currentUser() {
   catch (error) { if (error.status===401 || error.status===403) clearSession(); throw error; }
 }
 
+// [Async] End the account session and clear local sign-in state.
 export async function logout() {
   const token = accessToken;
   clearSession();
   if (token) await authRequest('/logout?scope=local', {}, token);
 }
 
+// [Async] Request a password recovery email.
 export async function sendPasswordReset(email) {
   await authRequest('/recover?redirect_to=' + encodeURIComponent(config.websiteUrl), {
     body: { email: email.trim().toLowerCase(), ...await emailProof('recovery') },
@@ -201,6 +216,7 @@ export async function sendPasswordReset(email) {
 
 const invalidEmailLink = 'This email link has expired or was already used. For a confirmed account, log in with your password. For a password reset, request a fresh link.';
 
+// [Async] Exchange an email callback code for session credentials.
 async function exchangeEmailCode(code) {
   let proof;
   try { proof = JSON.parse(localStorage.getItem(EMAIL_PROOF_KEY)); }
@@ -221,6 +237,7 @@ async function exchangeEmailCode(code) {
   }
 }
 
+// [Async] Process a confirmation or recovery link from the current URL.
 export async function readEmailAction() {
   const url = new URL(location.href);
   const fragment = new URLSearchParams(url.hash.slice(1));
@@ -232,6 +249,7 @@ export async function readEmailAction() {
   return failed ? { linkError: invalidEmailLink } : exchangeEmailCode(code);
 }
 
+// [Async] Update the password of the authenticated account.
 export async function changePassword(password) {
   const token = await sessionToken();
   if (!token) throw new Error('This reset link expired. Request a new one.');
@@ -240,27 +258,32 @@ export async function changePassword(password) {
   await logout().catch(() => {});
 }
 
+// [Async] Request another signup confirmation email.
 export async function resendConfirmation(email) {
   await authRequest('/resend?redirect_to=' + encodeURIComponent(config.websiteUrl), {
     body: { type: 'signup', email: email.trim().toLowerCase() },
   });
 }
 
+// [Async] Authorize a request to the authenticator service.
 async function factorRequest(path, body, method = 'POST') {
   const token = await sessionToken();
   if (!token) throw new Error('Your session expired. Please sign in again.');
   return authRequest('/factors' + path, { method, body }, token);
 }
 
+// [Returns a Promise] Return the enrollment request for a new authenticator.
 export function enrollAuthenticator(name) {
   return factorRequest('', { factor_type: 'totp', issuer: 'IGSO', friendly_name: name });
 }
 
+// [Returns a Promise] Return the removal request for the selected authenticator.
 export function removeAuthenticator(id) {
   return factorRequest('/' + encodeURIComponent(id), undefined, 'DELETE');
 }
 
 // Supabase checks a fresh challenge before issuing the higher-assurance session.
+// [Async] Challenge the selected factor and verify its one-time code.
 export async function verifyAuthenticator(id, code) {
   if (!/^\d{6}$/.test(code)) throw new Error('Enter the six digits shown in your app.');
   const version = sessionVersion;

@@ -1,19 +1,24 @@
 // Shared by the live service and the offline trainer. Times are capture times.
 export const schema='igso-slowdown-1';
 export const signals=['TPS deficit','Tick duration','TPS decline','Tick duration increase'];
+// [Sync] Map a bounded model input to a score between zero and one.
 export const sigmoid=x=>1/(1+Math.exp(-Math.max(-40,Math.min(40,x))));
+// [Sync] Convert the sample timestamp to milliseconds.
 export const time=r=>Date.parse(r.timestamp);
+// [Sync] Check that adjacent samples belong to one launch and fit the allowed time gap.
 export function continuous(a,b) {
   const dt=time(b)-time(a);
   return dt>0 && dt<=b.intervalSeconds*1600+250 &&
     ['intervalSeconds','worldSession','platform','minecraftVersion'].every(k=>a[k]===b[k]);
 }
+// [Sync] Check that timestamps and measurements are usable for inference.
 export function valid(r) {
   return Number.isFinite(time(r)) && Number.isInteger(r.intervalSeconds) && r.intervalSeconds>=1 && r.intervalSeconds<=5 &&
     ['tps','mspt','cpu','memory','players','entities'].every(k=>Number.isFinite(r[k]) && r[k]>=0) &&
     r.cpu<=100 && r.memory<=100 && r.tps<=20;
 }
 // Means use actual samples in the half-open interval (t-30s,t].
+// [Sync] Average TPS and tick time over the previous 30 seconds of readings.
 export function mean(rows,i,t=time(rows[i])) {
   let count=0,tps=0,mspt=0;
   for(let n=i;n>=0;n--) {
@@ -22,7 +27,9 @@ export function mean(rows,i,t=time(rows[i])) {
   }
   return null;
 }
+// [Sync] Detect average TPS below 18 or average tick time above 50 ms.
 export const bad=m=>!!m && (m.tps<18 || m.mspt>50);
+// [Sync] Derive four slowdown signals from five continuous minutes of measurements.
 export function features(rows) {
   const last=rows.at(-1);
   // Without a launch identifier the service cannot establish a continuous training window.
@@ -42,6 +49,7 @@ export function features(rows) {
   const slopeScale=300000/270000;
   return {current,x:[20-current.tps,current.mspt,(start.tps-current.tps)*slopeScale,(current.mspt-start.mspt)*slopeScale]};
 }
+// [Sync] Calculate slowdown risk using the learned weights or the trend baseline.
 export function score(x,m){
   if(m){
     const parts=x.map((v,j)=>(v-m.center[j])/m.scale[j]*m.weights[j]);
@@ -52,6 +60,7 @@ export function score(x,m){
   return {score:sigmoid(Math.log(4)+Math.max(tps,mspt)),
     parts:tps>=mspt?[x[0]/0.5,0,x[2]/0.5,0]:[0,x[1]/5,0,x[3]/5]};
 }
+// [Sync] Distinguish stale data and active degradation from an eligible five-minute forecast.
 export function forecast(rows,s,model=null,now=Date.now()){
   const last=rows.at(-1),t=last&&time(last);
   const base={modelVersion:model?.version||'trend-1',horizonMinutes:5,observedAt:last?.timestamp,
@@ -70,6 +79,7 @@ export function forecast(rows,s,model=null,now=Date.now()){
     signals:signals.map((name,i)=>({name,value:f.x[i],contribution:r.parts[i]}))};
 }
 // Onsets are determined retrospectively after 30 seconds of continuous threshold crossings.
+// [Sync] Count each sustained slowdown once and record its starting time.
 export function onsets(rows) {
   let since=null,confirmed=false;
   const out=[];
@@ -80,7 +90,9 @@ export function onsets(rows) {
   }
   return out;
 }
+// [Sync] Check the candidate schema, numeric parameters and model limits.
 export function modelValid(m) {
+  // [Sync] Reject nonfinite or excessively large model parameters.
   const small=x=>Number.isFinite(x)&&Math.abs(x)<=10000;
   return m?.schema===schema && /^[a-f0-9]{64}$/.test(m.dataset) && small(m.bias) &&
     ['weights','center','scale'].every(k=>Array.isArray(m[k]) && m[k].length===4 && m[k].every(small)) &&
@@ -93,6 +105,7 @@ export function modelValid(m) {
 }
 
 // Keep only the evaluation fields the owner can review. Earlier reports contain counts alone.
+// [Sync] Check the reported evaluation metrics and confidence intervals.
 export function reviewMetrics(r) {
   const counts=['events','warnings','matched','sessions','windows','positives'];
   if (!r || !counts.every(key=>Number.isSafeInteger(r[key]) && r[key]>=0) ||
@@ -111,6 +124,7 @@ export function reviewMetrics(r) {
   }
   const ci=r.uncertainty95;
   if (ci) {
+    // [Sync] Check the format of an optional confidence interval.
     const interval = a => a===null || (Array.isArray(a) && a.length===2 &&
       a.every(v=>Number.isFinite(v) && v>=0 && v<=1) && a[0]<=a[1]);
     if (r.sessions<2 || ci.method!=='launch-percentile-bootstrap' || ci.draws!==1000 ||

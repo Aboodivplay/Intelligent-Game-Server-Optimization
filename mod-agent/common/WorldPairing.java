@@ -37,6 +37,7 @@ final class WorldPairing implements AutoCloseable {
     private long nextPoll;
 
 
+    // [Sync] Load the private proof and endpoint for a pairing attempt.
     private WorldPairing(Path file, Properties values) {
         this.file = file;
         boundServer = values.getProperty("pairing-bound-server","");
@@ -48,10 +49,12 @@ final class WorldPairing implements AutoCloseable {
             throw new IllegalArgumentException("Invalid pairing endpoint");
     }
 
+    // [Sync] Check whether the endpoint matches the configured pairing service.
     static boolean cloud(URI endpoint) {
         return endpoint.toString().equals(System.getProperty("igso.api.url",API)+"/telemetry");
     }
 
+    // [Sync] Resolve the private configuration path for this world.
     static Path configFor(MinecraftServer server) throws IOException {
         Path save = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toRealPath();
         Path marker = save.resolve("igso-world-id");
@@ -65,23 +68,27 @@ final class WorldPairing implements AutoCloseable {
     }
 
     // The integrated game identifies the host by profile even when guests can use commands.
+    // [Sync] Check whether the player owns the integrated server.
     static boolean isHost(MinecraftServer server, ServerPlayer player) {
         // A dedicated server has no local player who can prove ownership through chat.
         return !server.isDedicatedServer() && player.getGameProfile().equals(server.getSingleplayerProfile());
     }
 
     // Use Minecraft's effective operator check so changes take effect on the next sample.
+    // [Sync] Check the player’s operator status on the running server.
     static boolean isOperator(MinecraftServer server, ServerPlayer player) {
         // The build script adapts this lookup for releases using NameAndId.
         return server.getPlayerList().isOp(player.getGameProfile());
     }
 
+    // [Sync] Decide whether the host or an explicitly authorized operator can request a code.
     static boolean canIssue(MinecraftServer server, ServerPlayer player) {
         // A LAN host may enable cheats for guests without adding them to the operator list.
         return (isHost(server, player) && isOperator(server,player)) ||
                 server.getPlayerList().getOps().get(player.getGameProfile()) != null;
     }
 
+    // [Sync] Calculate how long the requester must wait before renewing a code.
     static long waitSeconds(Path file, long now) throws IOException {
         if (!Files.exists(file)) return 0;
         long last = Long.parseLong(read(file).getProperty("pairing-command-at", "0"));
@@ -89,6 +96,7 @@ final class WorldPairing implements AutoCloseable {
         return elapsed >= 60000L ? 0L : (60000L - elapsed + 999L) / 1000L;
     }
 
+    // [Sync] Generate private pairing properties for a new link.
     private static Properties newProof(int seconds) {
         byte[] random = new byte[32];
         new SecureRandom().nextBytes(random);
@@ -102,6 +110,7 @@ final class WorldPairing implements AutoCloseable {
         return values;
     }
 
+    // [Sync] Save a fresh proof while preserving the requested server binding.
     static WorldPairing renew(Path file, int seconds, String bound, boolean privateMaps) throws IOException {
         Properties values = newProof(seconds);
         values.setProperty("pairing-command-at", Long.toString(System.currentTimeMillis()));
@@ -111,8 +120,10 @@ final class WorldPairing implements AutoCloseable {
         return new WorldPairing(file, values);
     }
 
+    // [Sync] Report whether a pairing request is still being tracked.
     boolean hasRequest() { return request != null; }
 
+    // [Sync] Read or initialize the world’s stored pairing state.
     static WorldPairing load(Path file) throws IOException {
         if (!Files.exists(file)) {
             Files.createDirectories(file.getParent());
@@ -139,6 +150,7 @@ final class WorldPairing implements AutoCloseable {
         return new WorldPairing(file, values);
     }
 
+    // [Sync] Persist a slower sampling interval for a congested connection.
     static boolean adaptInterval(Path file, LinkSettings active) throws IOException {
         Properties values = read(file);
         if (!active.serverId.toString().equals(values.getProperty("server-id")) ||
@@ -149,12 +161,14 @@ final class WorldPairing implements AutoCloseable {
         return true;
     }
 
+    // [Sync] Read the private world settings from the properties file.
     private static Properties read(Path file) throws IOException {
         Properties values = new Properties();
         try (Reader input = Files.newBufferedReader(file)) { values.load(input); }
         return values;
     }
 
+    // [Sync] Save the private properties through a temporary file.
     private static void write(Path file, Properties values, boolean replace) throws IOException {
         Path tmp = Files.createTempFile(file.getParent(), ".igso-", ".tmp");
         try {
@@ -168,14 +182,17 @@ final class WorldPairing implements AutoCloseable {
         } finally { Files.deleteIfExists(tmp); }
     }
 
+    // [Sync] Return the current time in whole minutes for pairing.
     private static long minute() { return Instant.now().getEpochSecond() / 60; }
 
+    // [Sync] Convert a pairing value to its digest representation.
     static String digest(String value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }
     }
 
+    // [Sync] Send the code privately to the requester or store it for the server console.
     void deliver(ServerPlayer operator) throws IOException {
         if (operator == null) {
             Properties values = read(file);
@@ -188,12 +205,14 @@ final class WorldPairing implements AutoCloseable {
         }
     }
 
+    // [Sync] Format the pairing proof and issue time as a readable code.
     private String displayCode() {
         String proof = digest("igso-pair-v1/" + issued + "/" + secret).substring(0, 16);
         return (Long.toString(issued, 36) + "-" + proof.substring(0,4) + "-" + proof.substring(4,8) + "-" + proof.substring(8,12) + "-" + proof.substring(12)).toUpperCase(Locale.ROOT);
     }
 
     // This method runs only on the game thread. HTTP runs on the private worker.
+    // [Sync] Check the pending result and schedule HTTP polling on the pairing worker.
     boolean tick(MinecraftServer server, String loader, boolean allowPoll) throws IOException {
         long now = System.nanoTime();
         if (nextCheck != 0 && now - nextCheck < 0) return false;
@@ -234,6 +253,7 @@ final class WorldPairing implements AutoCloseable {
         return false;
     }
 
+    // [Sync on worker] Contact the pairing service and return the response to the game thread.
     private String poll(String loader, long codeMinute) throws IOException {
         HttpURLConnection http = (HttpURLConnection) telemetry.resolve("pairings/finish").toURL().openConnection();
         try {
@@ -260,6 +280,7 @@ final class WorldPairing implements AutoCloseable {
         } finally { http.disconnect(); }
     }
 
+    // [Sync] Request cancellation of pending pairing work.
     @Override public void close() { worker.shutdownNow(); }
 }
 // ◆ Feature | Manage private pairing codes, cooldowns and the credentials for a linked world.

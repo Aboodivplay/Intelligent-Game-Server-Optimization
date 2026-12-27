@@ -4,9 +4,11 @@ import model from './crash-model.json' with { type: 'json' };
 // Convert the five-second spacing used during training to timestamp units.
 const stepMs = model.stepSeconds * 1000;
 // Map a raw output to a value between zero and one. Clamping keeps the exponential bounded.
+// [Sync] Map a bounded model input to a score between zero and one.
 const sigmoid = x => 1 / (1 + Math.exp(-Math.max(-60, Math.min(60, x))));
 
 // Rows of each saved Keras matrix correspond to inputs, columns to outputs.
+// [Sync] Accumulate weighted inputs into the recurrent model’s output vector.
 function addProjection(output, input, weights) {
   // Take one feature from the input vector at a time.
   for (let i = 0; i < input.length; i++) {
@@ -18,6 +20,7 @@ function addProjection(output, input, weights) {
 }
 
 // Run a complete sequence through the saved LSTM and its output layers.
+// [Sync] Run the crash model over an ordered sequence of measurements.
 function scoreWindow(window) {
   // The recurrent matrix has one row for each memory unit.
   const units = model.recurrentKernel.length;
@@ -56,6 +59,7 @@ function scoreWindow(window) {
 }
 
 // Decide whether one server has enough current readings to calculate a forecast.
+// [Sync] Check the reading window and calculate crash risk and contributing signals.
 export function predictServerRisk(readings, server, now = Date.now()) {
   // Include the model identity, horizon and required number of steps with each status.
   const info = { modelVersion: model.version, horizonMinutes: model.horizonMinutes, required: model.steps };

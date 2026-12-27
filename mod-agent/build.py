@@ -31,6 +31,7 @@ if forge and options["forge"] is None:
     parser.error(f"Forge has no published loader for Minecraft {game}; use Fabric for this release.")
 forge_build = f"{game}-{options['forge']}"
 forge_maven = "https://maven.minecraftforge.net/net/minecraftforge/forge"
+# [Sync] Download a build dependency and retry temporary failures.
 def fetch(url):
     """Retry transient repository errors without substituting another game version."""
     for attempt in range(3):
@@ -44,6 +45,7 @@ def fetch(url):
             time.sleep(2 ** attempt)
 
 
+# [Sync] Run the Gradle build and retry rate-limited downloads.
 def build_connector(gradle, folder):  # Retry a rate-limited dependency download without changing the Minecraft version.
     command = [str(gradle), "--no-daemon", "build"]  # Use the selected Gradle toolchain on every attempt.
     for attempt in range(3):  # Allow the original build and at most two retries.
@@ -62,6 +64,7 @@ def build_connector(gradle, folder):  # Retry a rate-limited dependency download
         time.sleep(delay)  # Reuse the same workspace and Gradle cache after the wait.
 
 
+# [Sync] Resolve a compatible Fabric API version for this build.
 def fabric_api_version():
     # Maven's version suffix identifies the Minecraft release, including short-lived patches.
     xml = fetch("https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml")

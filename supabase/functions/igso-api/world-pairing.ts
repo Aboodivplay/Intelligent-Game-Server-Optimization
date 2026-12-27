@@ -1,6 +1,7 @@
 // The owner enters a time-limited code. Only the original world knows the secret that proves it.
 const minuteMs = 60_000;
 
+// [Async] Handle connector registration, owner claims and pairing status requests.
 export async function worldPairing(request: Request, path: string, token: string, actor: string | null, api: any) {
   const { admin, body, hash, checked, reject, checkLoader, checkMinecraftVersion, reply } = api;
   if (path === '/pairings/finish' && request.method === 'POST' && actor === null) {

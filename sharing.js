@@ -3,18 +3,21 @@ import { api, download, escapeHtml as safe } from './api.js?v=accounts-live-22';
 
 const sections = { overview: 'Overview', history: 'Telemetry history', players: 'Online player count' };
 
+// [Sync] Build the permission choices for an invitation.
 function sectionChoices(selected = ['overview']) {
   return Object.entries(sections).map(([key, label]) =>
     `<label class="scope-choice"><input type="checkbox" name="scope" value="${key}" ${selected.includes(key) ? 'checked' : ''}> ${label}</label>`
   ).join('');
 }
 
+// [Sync] Render the invitation management entry point.
 export function invitePanel() {
   return `<section class="panel panel-pad"><h2>Player invitations and roles</h2>
     <p>Dashboard role: owner. Your private map includes your character and operators. Invite observers by their verified account email and choose what they can read.</p>
     <button class="button" id="manage-invites" type="button">Manage player access</button></section>`;
 }
 
+// [Async] Load invitations and bind creation and revocation actions.
 export async function manageInvites(server, showModal, toast) {
   const path = '/servers/' + server.id + '/invitations';
   showModal(`<h2>Player access</h2><p>${safe(server.name)}</p><div id="invite-list">Loading access…</div>
@@ -27,7 +30,9 @@ export async function manageInvites(server, showModal, toast) {
   const form = document.querySelector('#issue-invite');
   const list = document.querySelector('#invite-list');
   const status = form.querySelector('[role=status]');
+  // [Sync] Display the invitation error in the current dialog.
   const fail = error => { status.textContent = error.message; };
+  // [Async] Retrieve the latest invitations and update the list.
   async function reload() {
     const { invitations } = await api(path);
     if (!list.isConnected) return;
@@ -37,6 +42,7 @@ export async function manageInvites(server, showModal, toast) {
       <div class="actions"><button type="button" class="button small" data-save="${safe(row.id)}">Save access</button>
       <button type="button" class="button small" data-revoke="${safe(row.id)}">Revoke</button></div></div>`).join('') || '<p>No invitations yet.</p>';
   }
+  // [Async] Apply scope changes or revoke access, then refresh the invitation list.
   list.onclick = async event => {
     const button = event.target.closest('button');
     if (!button) return;
@@ -50,6 +56,7 @@ export async function manageInvites(server, showModal, toast) {
       toast(button.dataset.save ? 'Access updated.' : 'Access revoked.');
     } catch (error) { fail(error); button.disabled = false; }
   };
+  // [Async] Create an invitation and display the one-time code.
   form.onsubmit = async event => {
     event.preventDefault();
     const fields = new FormData(form);
@@ -66,6 +73,7 @@ export async function manageInvites(server, showModal, toast) {
   try { await reload(); } catch (error) { if (list.isConnected) list.textContent = error.message; }
 }
 
+// [Sync] Render the server sections available to the invited account.
 function sharedView(view) {
   const sample = view.telemetry.at(-1);
   const values = sample ? [['CPU',sample.cpu,'%'],['Heap',sample.memory,'%'],['Tick rate',sample.tps,' TPS'],['Tick time',sample.mspt,' ms']] : [];
@@ -78,6 +86,7 @@ function sharedView(view) {
     ${view.scopes.includes('players') ? `<h3>Online players</h3><p>${Number.isInteger(view.playerCount) ? safe(String(view.playerCount)) : 'Waiting for a current reading.'}</p>` : ''}`;
 }
 
+// [Sync] Build the shared workspace and invitation redemption form.
 export function sharedPage() {
   return `<main id="content" class="section-width shared-page"><a href="#games">Back to my games</a>
     <h1>Shared servers</h1><form id="redeem-invite" class="panel panel-pad">
@@ -92,6 +101,7 @@ export function sharedPage() {
         <p role="status"></p></form></section></main>`;
 }
 
+// [Sync] Connect the shared workspace to its selection, invitation and export handlers.
 export function bindShared() {
   const form = document.querySelector('#redeem-invite');
   const select = document.querySelector('#shared-select');
@@ -99,6 +109,7 @@ export function bindShared() {
   const exports = document.querySelector('#shared-export');
   const status = exports.querySelector('[role=status]');
   let exportServer = null, exportVersion = 0;
+  // [Sync] Set up history downloads for the current shared server.
   function showExport(id) {
     if (id === exportServer) return;
     exportVersion++;
@@ -107,6 +118,7 @@ export function bindShared() {
     status.textContent = '';
     for (const button of exports.querySelectorAll('button')) button.disabled = false;
   }
+  // [Async] Download the permitted records for this shared view.
   exports.onsubmit = async event => {
     event.preventDefault();
     const format = event.submitter?.value;
@@ -114,6 +126,7 @@ export function bindShared() {
     const id = exportServer, version = ++exportVersion;
     for (const button of exports.querySelectorAll('button')) button.disabled = true;
     status.textContent='Preparing download…';
+    // [Sync] Check that this export still belongs to the visible shared view.
     const current = () => exports.isConnected && version === exportVersion;
     try {
       const params = new URLSearchParams({hours:exports.elements.hours.value,format});
@@ -135,6 +148,7 @@ export function bindShared() {
     }
   };
   let sequence = 0;
+  // [Async] Load the selected shared view and ignore replies from previous selections.
   async function refresh(preferred = select.value) {
     const seq = ++sequence;
     try {
@@ -149,6 +163,7 @@ export function bindShared() {
       content.innerHTML = view ? sharedView(view) : '<p>No shared servers. Redeem a code from your server administrator.</p>';
     } catch (error) { if (seq === sequence && form.isConnected) { showExport(null); content.textContent = error.message; } }
   }
+  // [Async] Redeem the invitation code and load the assigned server.
   form.onsubmit = async event => {
     event.preventDefault();
     const status = form.querySelector('[role=status]');

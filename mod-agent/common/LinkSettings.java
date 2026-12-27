@@ -18,6 +18,7 @@ final class LinkSettings {
     final boolean hostPaired;
     final boolean operatorOnly;
 
+    // [Sync] Load the private settings for the linked server.
     LinkSettings(Path file) throws IOException {
         Properties values = new Properties();
         try (Reader input = Files.newBufferedReader(file)) {
@@ -35,6 +36,7 @@ final class LinkSettings {
         }
     }
 
+    // [Sync] Parse the telemetry address and reject unsupported endpoints.
     static URI endpoint(String raw) {
         URI endpoint = URI.create(raw.trim());
         String host = endpoint.getHost();

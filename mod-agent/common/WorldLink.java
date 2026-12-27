@@ -30,10 +30,12 @@ final class WorldLink {
     private long mapSequence;
     private DistanceControl control;
 
+    // [Sync] Remember the loader used by this world.
     WorldLink(String loader) {
         this.loader = loader;
     }
 
+    // [Sync] Initialize pairing or resume delivery with existing settings.
     private void open(MinecraftServer server, long now) {
         opened = true;
         try {
@@ -62,6 +64,7 @@ final class WorldLink {
         }
     }
 
+    // [Sync] Check the requester and cooldown before scheduling a new pairing code.
     String requestCode(MinecraftServer server, net.minecraft.server.level.ServerPlayer operator) throws IOException {
         if (!opened) open(server, System.nanoTime());
         if (pairing == null && (settings == null || !WorldPairing.cloud(settings.endpoint))) {
@@ -77,6 +80,7 @@ final class WorldLink {
         return null;
     }
 
+    // [Sync] Prepare a fresh pairing attempt for the current world.
     private void startRequestedPairing(MinecraftServer server) throws IOException {
         WorldPairing current = pairing != null ? pairing : upgrade;
         // Let a claim already in flight write its acknowledgement before changing the proof.
@@ -101,12 +105,14 @@ final class WorldLink {
         if (player == null) LOG.log(System.Logger.Level.INFO, "IGSO: copy pairing-code from " + target.toAbsolutePath());
     }
 
+    // [Sync] Finish switching the connector to its updated settings.
     private void finishUpgrade() throws IOException {
         new LinkSettings(upgradeFile); // Validate the completed credentials before replacing the active link.
         java.nio.file.Files.move(upgradeFile,primary,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         onStop();
     }
 
+    // [Sync] Process pending instructions and queue a reading when its interval has elapsed.
     void onTick(MinecraftServer server) {
         long now = System.nanoTime();
         if (!opened) {
@@ -210,6 +216,7 @@ final class WorldLink {
         }
     }
 
+    // [Sync] Release the world’s monitoring and pairing resources on shutdown.
     void onStop() {
         rotationPending = false;
         if (upgrade!=null) upgrade.close();

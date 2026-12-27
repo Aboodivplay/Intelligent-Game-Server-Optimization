@@ -2,23 +2,21 @@
 
 IGSO helps Minecraft Java server owners track performance, investigate slowdowns and review crash forecasts. Developed at the University of Petra.
 
-[Open dashboard](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/) · [Download connector](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/downloads.html) · [Technical checkpoint](https://github.com/Aboodivplay/Intelligent-Game-Server-Optimization/tree/gp2-controls)
+[Open dashboard](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/) · [Download connector](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/downloads.html) · [Project file guide](docs/file-map.md)
 
 ![Forest panorama from the IGSO dashboard](assets/minecraft/panorama-26-3.webp)
 
-**Technical checkpoint** · Try the [isolated simulation](https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/demo.html) before connecting a live world. See the [18 requirements](docs/gp2-alignment.md) and [model replay procedure](ml/REVIEW.md).
+[Architecture diagram](docs/igso-file-flow.svg) · [Requirements and evidence](docs/gp2-alignment.md) · [Model evaluation](ml/README.md#slowdown-model-evaluation)
 
-## Where to start
+## Project structure
 
-[Browse the file map](docs/file-map.md) · [Follow a request](docs/code-guide.md) · [Check the requirements](docs/gp2-alignment.md)
-
-| Mark | Reading order | Start here |
+| Role | Component | Implementation |
 | --- | --- | --- |
 | ★ | Core flow | [Game readings](mod-agent/common/WorldLink.java) → [Sender](mod-agent/common/TelemetrySender.java) → [API](supabase/functions/igso-api/index.ts) → [Scoring](supabase/functions/igso-api/monitoring.ts) |
 | ◆ | Feature details | [Sign-in](session.js) · [Sharing](sharing.js) · [Maps](live-monitor.js) · [Controls](controls.js) |
 | ○ | Supporting material | [Demo](demo.html) · [Downloads](downloads.html) · [Styles](styles.css) |
 
-For a dashboard edit, start with [dashboard.js](dashboard.js) for markup, [app.js](app.js) for clicks and [api.js](api.js) for requests. The symbols describe study priority. Supporting files can still be required at runtime.
+The browser loads [app.js](app.js) to coordinate the interface. [dashboard.js](dashboard.js) renders server data and [api.js](api.js) communicates with the backend.
 
 ## How the system works
 
@@ -59,7 +57,7 @@ The [Forge and Fabric setup](mod-agent/README.md) covers dependency and installa
 
 ## Slowdown alerts and distance changes
 
-Overview and Predictions show a separate five-minute slowdown score from a continuous five-minute window. Remediation lists the alerts, model review, server record downloads and owner decisions. Open the [simulation](demo.html) to practice without connecting a server. Read the [requirements and operator guide](docs/gp2-alignment.md) before enabling changes on Forge 1.20.1.
+Overview and Predictions show a separate five-minute slowdown score from a continuous five-minute window. Remediation lists the alerts, model review, server record downloads and owner decisions. The [simulation](demo.html) operates independently of live servers. Read the [requirements and operator guide](docs/gp2-alignment.md) before enabling changes on Forge 1.20.1.
 
 ## Crash predictions
 
@@ -75,9 +73,7 @@ Open **Minecraft → Remediation → Account audit log** to review activity. **C
 
 See the [GP2 design comparison](docs/gp2-alignment.md) for the implemented features and outstanding evaluation targets. The [Minecraft artwork credits](assets/minecraft/CREDITS.md) identify the game versions, artwork and font.
 
-## Code guide
-
-Start with the [code walkthrough](docs/code-guide.md) for the path from a game tick to a forecast and the access checks for operator locations.
+## Account and service architecture
 
 - `session.js` sends requests to Supabase Auth, handles email confirmation and restores and refreshes the saved account session.
 - `account-security.js` handles adding and removing authenticators. `pages.js` contains the forms, and `app.js` selects the next page after each sign-in step.

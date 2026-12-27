@@ -2,8 +2,10 @@ import { config } from './config.js?v=accounts-20261120';
 import { authenticate, currentUser, logout, sessionToken } from './session.js?v=accounts-live-22';
 
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+// [Sync] Build the telemetry URL from the public service settings.
 export const agentEndpoint = () => config.supabaseUrl ? config.supabaseUrl + '/functions/v1/' + config.functionName + '/telemetry' : '';
 
+// [Async] Send a workspace request with the current credentials and report server errors.
 export async function api(path, options = {}) {
   // The local preview can exercise the original Worker with an isolated database.
   // Production always stays on GitHub and uses the independent account service.
@@ -46,16 +48,19 @@ export async function api(path, options = {}) {
   return data;
 }
 
+// [Sync] Select the requested screen using the URL fragment.
 export function openApp(page = 'login') {
   location.hash = page;
 }
 
+// [Sync] Encode special characters before inserting text into HTML.
 export function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[character]));
 }
 
+// [Sync] Trigger a browser download for the supplied file content.
 export function download(name, content, type = 'application/json') {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');

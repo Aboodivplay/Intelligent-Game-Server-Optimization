@@ -2,17 +2,21 @@ import {receiptMessage} from './live-checks.js'; // # Give the owner a readable 
 import { recordsCsv } from './record-export.js';
 import {api,escapeHtml as safe,download} from './api.js?v=accounts-live-22';
 
+// [Sync] Format a timestamp for the local display.
 const stamp=t=>t?safe(new Date(t).toLocaleString()):'—';
+// [Sync] Convert a finite fractional score to a percentage.
 const pct=s=>Number.isFinite(s)?(s*100).toFixed(1)+'%':'—';
 const states={degraded:'Sustained slowdown in progress',observing:'Threshold crossed · checking duration',
   offline:'Waiting for live data',collecting:'Collecting five continuous minutes',version_mismatch:'Check the selected game version'};
 
+// [Sync] Describe the measured inputs associated with the slowdown score.
 export function signals(f){
   if(!f?.signals?.length)return '';
   const rows=f.signals.filter(x=>x.contribution>0).sort((a,b)=>b.contribution-a.contribution).slice(0,3);
   return rows.length?'<p>Signals raising the score · '+rows.map(x=>safe(x.name)+' ('+x.value.toFixed(2)+')').join(' · ')+'</p>'+
     '<small>These model contributions describe associations. Confirm the cause in the game.</small>':'';
 }
+// [Sync] Render the forecast state, threshold and available slowdown signals.
 export function slowdown(f){
   const ready=f?.state==='ready';
   return '<section class="panel panel-pad"><span class="tag '+(f?.elevated?'amber':'')+'">SLOWDOWN · 5 MIN</span><h2>'+
@@ -23,9 +27,13 @@ export function slowdown(f){
     (f?'<p style="overflow-wrap:anywhere">Model '+safe(f.modelVersion)+' · Generated '+stamp(f.generatedAt)+' · Sample '+stamp(f.observedAt)+'</p>':'')+'</section>';
 }
 
+// [Sync] Build an action control with its operation and enabled state.
 const btn=(op,label,enabled=true)=>'<button class="button small" type="button" data-op="'+op+'" '+(enabled?'':'disabled')+'>'+label+'</button>';
+// [Sync] Render a numeric policy field with minimum and maximum values.
 const field=(name,label,v,min,max)=>'<label>'+label+'<input name="'+name+'" type="number" required min="'+min+'" max="'+max+'" value="'+v+'"></label>';
+// [Sync] Check for new crash files and send the permitted diagnostic fields.
 const check=(k,label,v)=>'<label><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'> '+label+'</label>';
+// [Sync] Summarize the model evaluation results for the owner.
 function report(m){
   if(!m)return '';
   const names={candidate:'Candidate',trend:'Trend baseline',currentCondition:'Current-condition baseline'};
@@ -42,6 +50,7 @@ function report(m){
       const lead=r.leadSeconds ? '<p>Warning lead time · 10th percentile '+Math.round(r.leadSeconds.p10)+
         ' s · Median '+Math.round(r.leadSeconds.p50)+' s · 90th percentile '+Math.round(r.leadSeconds.p90)+' s</p>' : '';
       const ci=r.uncertainty95;
+      // [Sync] Format the lower and upper bounds of an evaluation interval.
       const interval=pair=>pair?pair.map(pct).join('–'):'Unavailable';
       const uncertainty=ci?'<p>95% intervals across launches · Precision '+interval(ci.precision)+
         ' · Recall '+interval(ci.recall)+'</p>':(r.sessions===1?'<p>One launch in this split. Between-launch uncertainty is unavailable.</p>':'');
@@ -49,6 +58,7 @@ function report(m){
         r.events+' eligible events · '+r.positives+' of '+r.windows+' windows precede an event.</p>'+rows+rates+lead+uncertainty;
     }).join('');
 }
+// [Sync] Build the remediation panel from the current policy and action state.
 export function render(d){
   const p=d.policy,a=d.actions[0],busy=['sent','proposed','unknown','approved'].includes(a?.status);
   const hint=!d.fresh?'Waiting for current telemetry.':p.distance==null?'This connection supports monitoring. Distance control requires a host-paired Forge 1.20.1 dedicated server.':
@@ -75,10 +85,12 @@ export function render(d){
     '<details><summary>Export server records</summary><label>Records<select name="kind">'+['telemetry','forecasts','actions','alerts'].map(k=>'<option>'+k+'</option>').join('')+'</select></label>'+
     field('days','Days of history',1,1,90)+'<p>Up to 30 days, or 90 for actions. Larger exports are split into files of 10,000 records.</p>'+btn('json','Download JSON')+btn('csv','Download CSV')+'</details></section>';
 }
+// [Async] Bind the owner controls and load their initial state.
 export async function mount(root,id){
   if(!root||!id)return;
   const path='/servers/'+encodeURIComponent(id);
   let d,busy=false,timer,expiry; // # Keep the expiry clock separate from the polling clock.
+  // [Sync] Disable actions when the last policy response is too old to use.
   function expireButtons(){ // # Stop changes when a slow connection leaves the last policy on screen.
     if(!root.isConnected||!d)return; // # Ignore a panel that has been closed or reset.
     for(const button of view.querySelectorAll('[data-op=approve],[data-op=reduce],[data-op=restore]')){ // # Only lock changes that require current readings.
@@ -89,6 +101,7 @@ export async function mount(root,id){
   root.style.overflowWrap='anywhere';
   root.innerHTML='<p role="status">Loading controls…</p><div></div>';
   const [msg,view]=root.children;
+  // [Async] Drain the queue on the worker thread and retry the same payload when needed.
   async function run(op,arg={}){
     if(busy||!root.isConnected)return;
     busy=true;clearTimeout(timer);msg.textContent='';
@@ -142,6 +155,7 @@ export async function mount(root,id){
     } // # Finish handling the error.
     finally{
       busy=false;
+      // [Sync] Schedule a policy refresh without interrupting an active edit.
       function refresh(){
         if(!root.isConnected)return;
         if(document.hidden||root.querySelector('details[open],:focus-visible')){timer=setTimeout(refresh,3000);return;} // # Preserve an owner's unfinished edits while the expiry check stays active.

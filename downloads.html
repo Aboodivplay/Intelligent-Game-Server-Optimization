@@ -1,26 +1,50 @@
-<!doctype html>
+<!doctype html>  <!-- Use HTML5 parsing rules. -->
+<!-- Declare English as the document language. -->
 <html lang="en">
+<!-- Start page metadata. -->
 <head>
+  <!-- Read the page as UTF-8. -->
   <meta charset="utf-8">
+  <!-- Use the physical screen width for responsive layout. -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Avoid sending the referring page URL. -->
   <meta name="referrer" content="no-referrer">
+  <!-- Name the connector selection page in the browser tab. -->
   <title>Monitoring mod downloads · Intelligent Game Server Optimization</title>
+  <!-- Use the shared website icon. -->
   <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <!-- Load the shared stylesheet for the download page. -->
   <link rel="stylesheet" href="FD%20styles.css?v=access-20261124">
+  <!-- Initialize the loader and version selectors through FD downloads.js. -->
   <script type="module" src="FD%20downloads.js?v=connector-243"></script>
+<!-- Finish page metadata. -->
 </head>
+<!-- Start the visible download page. -->
 <body>
+  <!-- Link the project name to the home screen. -->
   <header class="site-header"><a class="brand" href="./#home"><span>INTELLIGENT GAME<span>SERVER OPTIMIZATION</span></span></a>
+    <!-- Provide a shortcut to the Minecraft workspace. -->
     <a class="button small" href="./#minecraft">Open workspace</a></header>
+  <!-- Start the connector selection area. -->
   <main class="section-width section-block">
+    <!-- Explain the supported loaders and the need to match the host’s game version. -->
     <div class="section-heading"><div><h1>Minecraft mod downloads</h1><p>IGSO Minecraft Connector 2.4.3 sends server performance readings to your dashboard. Choose the loader and exact Minecraft version used by the computer hosting your world. Forge and Fabric both support singleplayer, LAN and dedicated servers.</p></div></div>
+    <!-- Group the download fields in a panel. -->
     <section class="panel panel-pad">
+      <!-- Create the loader selector populated by the download script. -->
       <div class="field-grid"><div><label for="loader">Server software</label><select id="loader"></select></div>
+        <!-- Create the version selector for the chosen loader. -->
         <div><label for="version">Minecraft version</label><select id="version"></select></div></div>
+      <!-- Announce the matching download when the selection changes. -->
       <div id="download-result" aria-live="polite"></div>
+      <!-- Provide an alternative link when JavaScript is disabled. -->
       <noscript>Enable JavaScript to choose a build or <a href="https://github.com/Aboodivplay/Intelligent-Game-Server-Optimization/tree/main/mods">browse the download directory</a>.</noscript>
+    <!-- End the selection panel. -->
     </section>
+  <!-- End the main download area. -->
   </main>
+<!-- Close the visible page. -->
 </body>
+<!-- Close the HTML document. -->
 </html>
 <!-- ○ Supporting | Provide the connector download page and its version controls. -->

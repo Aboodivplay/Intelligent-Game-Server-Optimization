@@ -1,79 +1,160 @@
-name: Workspace checks
+name: Workspace checks  # Sets name to Workspace checks.
+# Sets run-name to "Check dashboard and services · #${{ github.run_number }}".
 run-name: "Check dashboard and services · #${{ github.run_number }}"
+# Groups the workflow settings under on.
 on:
+  # Groups the workflow settings under push.
   push:
+    # Sets paths to ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**'….
     paths: ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**', 'collector/**', 'collector.zip', 'training-source.zip', '.github/workflows/workspace-checks.yml']
+  # Groups the workflow settings under pull_request.
   pull_request:
+    # Sets paths to ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**'….
     paths: ['*.js', '*.html', '*.css', 'assets/minecraft/**', 'tests/**', 'ml/**', 'supabase/functions/igso-api/**', 'mods/**', 'collector/**', 'collector.zip', 'training-source.zip', '.github/workflows/workspace-checks.yml']
 
+# Groups the workflow settings under permissions.
 permissions:
+  # Sets contents to read.
   contents: read
 
+# Groups the workflow settings under jobs.
 jobs:
+  # Groups the workflow settings under workspace.
   workspace:
+    # Sets runs-on to ubuntu-24.04.
     runs-on: ubuntu-24.04
+    # Sets timeout-minutes to 10.
     timeout-minutes: 10
+    # Groups the workflow settings under steps.
     steps:
+      # Run the GitHub Action actions/checkout@v5.
       - uses: actions/checkout@v5
+        # Groups the workflow settings under with.
         with:
+          # Sets persist-credentials to false.
           persist-credentials: false
+      # Run the GitHub Action actions/setup-node@v5.
       - uses: actions/setup-node@v5
+        # Groups the workflow settings under with.
         with:
+          # Sets node-version to 22.
           node-version: 22
+      # Name the workflow step Check accounts, monitoring and forecasts.
       - name: Check accounts, monitoring and forecasts
+        # Execute node --experimental-strip-types --test tests/*.test.mjs.
         run: node --experimental-strip-types --test tests/*.test.mjs
+      # Name the workflow step Use the runner's Chrome browser.
       - name: Use the runner's Chrome browser
+        # Execute npm install --no-save --package-lock=false playwright-core@1.55.1.
         run: npm install --no-save --package-lock=false playwright-core@1.55.1
+      # Name the workflow step Check the published mod archives.
       - name: Check the published mod archives
+        # Execute python3 tests/mod-archives.py.
         run: python3 tests/mod-archives.py
+      # Name the workflow step Check reviewed baseline windows.
       - name: Check reviewed baseline windows
+        # Row 2 · Start the command sequence for this job.
+        # Row 3 · Isolate the model checks in a temporary Python environment.
+        # Row 4 · Install the baseline dependencies in that environment.
+        # Row 5 · Run the window checks with the isolated Python interpreter.
         run: |
           python3 -m venv "$RUNNER_TEMP/baseline"
           "$RUNNER_TEMP/baseline/bin/pip" install numpy==2.2.6
           "$RUNNER_TEMP/baseline/bin/python" tests/baseline-windows.py
+      # Name the workflow step Check desktop and mobile workspaces.
       - name: Check desktop and mobile workspaces
+        # Row 2 · Start the command sequence for this job.
+        # Row 3 · Serve the dashboard locally on port 4173 for browser checks.
+        # Row 4 · Run the workspace-browser checks in Node.
+        # Row 5 · Run the invitations-browser checks in Node.
+        # Row 6 · Run the mod-setup-browser checks in Node.
+        # Row 7 · Run the controls-browser checks in Node.
         run: |
           python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/igso-web.log 2>&1 &
           node tests/workspace-browser.mjs
           node tests/invitations-browser.mjs
           node tests/mod-setup-browser.mjs
           node tests/controls-browser.mjs
+      # Name the workflow step Test SQLite storage and recovery after a one-minute outage.
       - name: Test SQLite storage and recovery after a one-minute outage
+        # Sets working-directory to collector.
         working-directory: collector
+        # Row 2 · Start the command sequence for this job.
+        # Row 3 · Run Python tests and print each result.
+        # Row 4 · Check how the collector handles a connection outage.
         run: |
           python3 -m unittest -v
           python3 outage_check.py
+      # Name the workflow step Check the published sign-in services.
       - name: Check the published sign-in services
+        # Sets if to github.event_name == 'push' && github.ref == 'refs/heads/main'.
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # Execute node tests/published-site.mjs.
         run: node tests/published-site.mjs
 
+  # Groups the workflow settings under shared-history.
   shared-history:
+    # Sets name to Observer history export.
     name: Observer history export
+    # Sets runs-on to ubuntu-24.04.
     runs-on: ubuntu-24.04
+    # Sets timeout-minutes to 8.
     timeout-minutes: 8
+    # Groups the workflow settings under services.
     services:
+      # Groups the workflow settings under postgres.
       postgres:
+        # Sets image to postgres:16.
         image: postgres:16
+        # Groups the workflow settings under env.
         env:
+          # Sets POSTGRES_DB to igso_export_test.
           POSTGRES_DB: igso_export_test
+          # Sets POSTGRES_PASSWORD to fixture.
           POSTGRES_PASSWORD: fixture
+        # Sets ports to ['127.0.0.1:5432:5432'].
         ports: ['127.0.0.1:5432:5432']
+        # Row 2 · Sets options to >-.
+        # Row 3 · Configure --health-cmd for the database readiness check.
+        # Row 4 · Configure --health-interval for the database readiness check.
         options: >-
           --health-cmd "pg_isready -U postgres -d igso_export_test"
           --health-interval 3s --health-timeout 3s --health-retries 20
+    # Groups the workflow settings under env.
     env:
+      # Sets PGHOST to 127.0.0.1.
       PGHOST: 127.0.0.1
+      # Sets PGDATABASE to igso_export_test.
       PGDATABASE: igso_export_test
+      # Sets PGUSER to postgres.
       PGUSER: postgres
+      # Sets PGPASSWORD to fixture.
       PGPASSWORD: fixture
+    # Groups the workflow settings under steps.
     steps:
+      # Run the GitHub Action actions/checkout@v5.
       - uses: actions/checkout@v5
+        # Groups the workflow settings under with.
         with:
+          # Sets persist-credentials to false.
           persist-credentials: false
+      # Run the GitHub Action actions/setup-node@v5.
       - uses: actions/setup-node@v5
+        # Groups the workflow settings under with.
         with:
+          # Sets node-version to 22.
           node-version: 22
+      # Name the workflow step Check the observer export against a disposable database.
       - name: Check the observer export against a disposable database
+        # Row 2 · Start the command sequence for this job.
+        # Row 3 · Apply the SQL script and stop on the first database error.
+        # Row 4 · Start the export service in a background container.
+        # Row 5 · Pass the container setting -e PGRST_DB_URI to this service.
+        # Row 6 · Pass the container setting -e PGRST_DB_ANON_ROLE to this service.
+        # Row 7 · Pass the container setting -e PGRST_SERVER_PORT to this service.
+        # Row 8 · Install the browser test dependencies without updating the project manifest.
+        # Row 9 · Retry the local endpoint while the service starts.
+        # Row 10 · Run the shared-export-contract checks in Node.
         run: |
           psql -X -v ON_ERROR_STOP=1 -f tests/shared-export-fixture.sql
           docker run -d --name export-rest --network host \

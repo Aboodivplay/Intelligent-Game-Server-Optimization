@@ -1,24 +1,49 @@
-name: Minecraft connectors
+name: Minecraft connectors  # Sets name to Minecraft connectors.
+# Sets run-name to "Build Minecraft connectors · #${{ github.run_number }}".
 run-name: "Build Minecraft connectors · #${{ github.run_number }}"
+# Groups the workflow settings under on.
 on:
+  # Groups the workflow settings under push.
   push:
+    # Sets branches to [main].
     branches: [main]
+    # Sets paths to ['mod-agent/**', 'tests/forge-runtime.py', '.github/workflows/mod-agents.yml'].
     paths: ['mod-agent/**', 'tests/forge-runtime.py', '.github/workflows/mod-agents.yml']
+  # Groups the workflow settings under pull_request.
   pull_request:
+    # Sets paths to ['mod-agent/**', 'tests/forge-runtime.py', '.github/workflows/mod-agents.yml'].
     paths: ['mod-agent/**', 'tests/forge-runtime.py', '.github/workflows/mod-agents.yml']
+  # Groups the workflow settings under workflow_dispatch.
   workflow_dispatch:
 
+# Groups the workflow settings under permissions.
 permissions:
+  # Sets contents to read.
   contents: read
 
+# Groups the workflow settings under jobs.
 jobs:
+  # Groups the workflow settings under targets.
   targets:
+    # Sets runs-on to ubuntu-24.04.
     runs-on: ubuntu-24.04
+    # Groups the workflow settings under outputs.
     outputs:
+      # Sets matrix to ${{ steps.list.outputs.matrix }}.
       matrix: ${{ steps.list.outputs.matrix }}
+    # Groups the workflow settings under steps.
     steps:
+      # Run the GitHub Action actions/checkout@v5.
       - uses: actions/checkout@v5
+      # Sets id to list.
       - id: list
+        # Row 2 · Start the command sequence for this job.
+        # Row 3 · Write the Python result to the step output for later jobs.
+        # Row 4 · Loads json for this module.
+        # Row 5 · Sets targets to json.load(open("mod-agent/targets.json")).
+        # Row 6 · Sets rows to [{"loader": loader, "game": game, "jdk": 25 if loader == "fabric" else cfg["java"]} for game,cfg in targets.items()….
+        # Row 7 · Reports the operation result — "matrix=" + json.dumps({"include": rows}.
+        # Row 8 · End the embedded Python script.
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json
@@ -27,41 +52,85 @@ jobs:
           print("matrix=" + json.dumps({"include": rows}))
           PY
 
+  # Groups the workflow settings under build.
   build:
+    # Sets needs to targets.
     needs: targets
+    # Sets runs-on to ubuntu-24.04.
     runs-on: ubuntu-24.04
+    # Sets timeout-minutes to 35.
     timeout-minutes: 35
+    # Groups the workflow settings under strategy.
     strategy:
+      # Sets fail-fast to false.
       fail-fast: false
+      # Sets max-parallel to 16.
       max-parallel: 16
+      # Sets matrix to ${{ fromJSON(needs.targets.outputs.matrix) }}.
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    # Groups the workflow settings under steps.
     steps:
+      # Run the GitHub Action actions/checkout@v5.
       - uses: actions/checkout@v5
+        # Groups the workflow settings under with.
         with:
+          # Sets persist-credentials to false.
           persist-credentials: false
+      # Run the GitHub Action actions/setup-java@v5.
       - uses: actions/setup-java@v5
+        # Groups the workflow settings under with.
         with:
+          # Sets distribution to temurin.
           distribution: temurin
+          # Sets java-version to ${{ matrix.jdk }}.
           java-version: ${{ matrix.jdk }}
+      # Name the workflow step Set up Gradle for the Fabric toolchain.
       - name: Set up Gradle for the Fabric toolchain
+        # Sets if to matrix.loader == 'fabric'.
         if: matrix.loader == 'fabric'
+        # Sets uses to gradle/actions/setup-gradle@v5.
         uses: gradle/actions/setup-gradle@v5
+        # Groups the workflow settings under with.
         with:
+          # Sets gradle-version to '9.8.2'.
           gradle-version: '9.8.2'
+      # Name the workflow step Prepare the virtual display for the local-world check.
       - name: Prepare the virtual display for the local-world check
+        # Sets if to matrix.loader == 'fabric' && matrix.game == '26.3'.
         if: matrix.loader == 'fabric' && matrix.game == '26.3'
+        # Row 2 · Start the command sequence for this job.
+        # Row 3 · Checks ! command -v xvfb-run >/dev/null || ! dpkg -s mesa-vulkan-drivers >/dev/null 2>&1; before continuing this branch.
+        # Row 4 · Refresh the package list before installing display tools.
+        # Row 5 · Install the virtual display packages for the game test.
+        # Row 6 · End the conditional setup.
         run: |
           if ! command -v xvfb-run >/dev/null || ! dpkg -s mesa-vulkan-drivers >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y xvfb xauth mesa-vulkan-drivers
           fi
+      # Name the workflow step Build the connector.
       - name: Build the connector
+        # Execute python3 mod-agent/build.py ${{ matrix.loader }} ${{ matrix.game }} --out dist ${{ matrix.loader == 'fabric' && matrix.game == '26.3' && '--world-check' || '' }}.
         run: python3 mod-agent/build.py ${{ matrix.loader }} ${{ matrix.game }} --out dist ${{ matrix.loader == 'fabric' && matrix.game == '26.3' && '--world-check' || '' }}
+      # Name the workflow step Check the packaged Forge connector in a dedicated world.
       - name: Check the packaged Forge connector in a dedicated world
+        # Sets if to matrix.loader == 'forge' && (matrix.game == '1.20.1' || matrix.game == '26.3').
         if: matrix.loader == 'forge' && (matrix.game == '1.20.1' || matrix.game == '26.3')
+        # Sets shell to bash.
         shell: bash
+        # Groups the workflow settings under env.
         env:
+          # Sets GAME to ${{ matrix.game }}.
           GAME: ${{ matrix.game }}
+        # Row 2 · Start the command sequence for this job.
+        # Row 3 · Stop the script on failed commands, missing variables or failed pipelines.
+        # Row 4 · Checks [[ "$GAME" == "1.20.1" ]]; before continuing this branch.
+        # Row 5 · Sets artifact to "forge-$GAME-$FORGE-installer.jar".
+        # Row 6 · Sets url to "https://maven.minecraftforge.net/net/minecraftforge/forge/$GAME-$FORGE/$artifact".
+        # Row 7 · Download the required artifact and report HTTP errors.
+        # Row 8 · Sets sha to $(curl --fail --silent --show-error --location --retry 3 "$url.sha1").
+        # Row 9 · Check the downloaded file against its expected checksum.
+        # Row 10 · Run the Forge server integration check.
         run: |
           set -euo pipefail
           if [[ "$GAME" == "1.20.1" ]]; then FORGE=47.4.26; else FORGE=66.1.5; fi
@@ -71,29 +140,54 @@ jobs:
           sha=$(curl --fail --silent --show-error --location --retry 3 "$url.sha1")
           printf '%s  %s\n' "$sha" "$RUNNER_TEMP/$artifact" | sha1sum -c -
           python3 tests/forge-runtime.py "mods/igso-forge-$GAME.jar" "$RUNNER_TEMP/$artifact" "$GAME"
+      # Name the workflow step Verify queued delivery.
       - name: Verify queued delivery
+        # Row 2 · Start the command sequence for this job.
+        # Row 3 · Compile the sender and its delivery check into a temporary directory.
+        # Row 4 · Run the delivery check against the compiled Java classes.
         run: |
           javac -d "$RUNNER_TEMP/igso-check" mod-agent/common/LinkSettings.java mod-agent/common/TelemetrySender.java mod-agent/test/DeliveryCheck.java
           java -cp "$RUNNER_TEMP/igso-check" edu.petra.igso.mods.DeliveryCheck
+      # Run the GitHub Action actions/upload-artifact@v6.
       - uses: actions/upload-artifact@v6
+        # Groups the workflow settings under with.
         with:
+          # Sets name to igso-${{ matrix.loader }}-${{ matrix.game }}.
           name: igso-${{ matrix.loader }}-${{ matrix.game }}
+          # Sets path to dist/*.
           path: dist/*
 
+  # Groups the workflow settings under package.
   package:
+    # Sets name to Prepare verified dashboard downloads.
     name: Prepare verified dashboard downloads
+    # Sets if to github.event_name == 'push' && github.ref == 'refs/heads/main'.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Sets needs to build.
     needs: build
+    # Sets runs-on to ubuntu-24.04.
     runs-on: ubuntu-24.04
+    # Groups the workflow settings under steps.
     steps:
+      # Run the GitHub Action actions/download-artifact@v7.
       - uses: actions/download-artifact@v7
+        # Groups the workflow settings under with.
         with:
+          # Sets pattern to igso-*.
           pattern: igso-*
+          # Sets path to downloads.
           path: downloads
+          # Sets merge-multiple to true.
           merge-multiple: true
+      # Name the workflow step Save connector downloads.
       - name: Save connector downloads
+        # Sets uses to actions/upload-artifact@v6.
         uses: actions/upload-artifact@v6
+        # Groups the workflow settings under with.
         with:
+          # Sets name to minecraft-downloads.
           name: minecraft-downloads
+          # Sets path to downloads/.
           path: downloads/
+          # Sets if-no-files-found to error.
           if-no-files-found: error

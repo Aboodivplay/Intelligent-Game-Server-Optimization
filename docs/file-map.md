@@ -14,11 +14,11 @@ The left column follows a performance reading from the game to the browser. The 
 
 | Stage | Data flow |
 | --- | --- |
-| Collection | [ForgeMonitor.java](../mod-agent/forge-1.20.1/ForgeMonitor.java#L13) passes server events to [WorldLink.java](../mod-agent/common/WorldLink.java#L168), which records metrics such as tick rate, memory use and player count. |
-| Delivery and storage | [TelemetrySender.java](../mod-agent/common/TelemetrySender.java#L90) sends each reading to [BD index.ts](../supabase/functions/igso-api/BD%20index.ts#L203). The API validates the sample before storing it in PostgreSQL. |
-| Prediction | [BD monitoring.ts](../supabase/functions/igso-api/BD%20monitoring.ts#L88) uses separate models for slowdown and crash risk. It saves the results with the reading. |
-| Dashboard | [FD app.js](../FD%20app.js#L69) requests the selected server’s data through [FD api.js](../FD%20api.js#L9). The [dashboard endpoint](../supabase/functions/igso-api/BD%20index.ts#L437) checks ownership, then [FD dashboard.js](../FD%20dashboard.js#L79) displays the returned readings. |
-| Server control | [FD controls.js](../FD%20controls.js#L124) submits the owner’s decision. On a supported server, [DistanceControl.java](../mod-agent/common/DistanceControl.java#L23) checks the permit and reports the observed result. |
+| Collection | [ForgeMonitor.java](../mod-agent/forge-1.20.1/ForgeMonitor.java#L14) passes server events to [WorldLink.java](../mod-agent/common/WorldLink.java#L204), which records metrics such as tick rate, memory use and player count. |
+| Delivery and storage | [TelemetrySender.java](../mod-agent/common/TelemetrySender.java#L104) sends each reading to [BD index.ts](../supabase/functions/igso-api/BD%20index.ts#L243). The API validates the sample before storing it in PostgreSQL. |
+| Prediction | [BD monitoring.ts](../supabase/functions/igso-api/BD%20monitoring.ts#L116) uses separate models for slowdown and crash risk. It saves the results with the reading. |
+| Dashboard | [FD app.js](../FD%20app.js#L85) requests the selected server’s data through [FD api.js](../FD%20api.js#L11). The [dashboard endpoint](../supabase/functions/igso-api/BD%20index.ts#L559) checks ownership, then [FD dashboard.js](../FD%20dashboard.js#L111) displays the returned readings. |
+| Server control | [FD controls.js](../FD%20controls.js#L176) submits the owner’s decision. On a supported server, [DistanceControl.java](../mod-agent/common/DistanceControl.java#L26) checks the permit and reports the observed result. |
 
 ## Function notation
 

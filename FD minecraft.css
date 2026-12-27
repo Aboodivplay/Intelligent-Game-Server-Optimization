@@ -1,184 +1,271 @@
-@font-face {
-  font-family: 'VT323';
-  src: url('assets/minecraft/VT323-Regular.ttf') format('truetype');
-  font-display: swap;
-}
+@font-face {  /* Registers a font family and the file the browser should load. */
+  font-family: 'VT323';  /* Sets font family 'VT323'. */
+  src: url('assets/minecraft/VT323-Regular.ttf') format('truetype');  /* Sets src url('assets/minecraft/VT323-Regular.ttf') fo…. */
+  font-display: swap;  /* Sets font display swap. */
+}  /* Closes this group of style declarations. */
 /* Minecraft workspace. All colors and layout are scoped to this game. */
-.minecraft-theme {
-  --background: #10171a;
-  --surface: #1a2428;
-  --border: #344247;
-  --text: #edf1e8;
-  --muted: #a6b5b8;
-  --green: #b2df85;
-  --cyan: #8ed8e6;
-  background: var(--background);
-  color: var(--text);
-}
+.minecraft-theme {  /* Groups the style rules for .minecraft-theme. */
+  --background: #10171a;  /* Defines the reusable theme variable --background as #10171a. */
+  --surface: #1a2428;  /* Defines the reusable theme variable --surface as #1a2428. */
+  --border: #344247;  /* Defines the reusable theme variable --border as #344247. */
+  --text: #edf1e8;  /* Defines the reusable theme variable --text as #edf1e8. */
+  --muted: #a6b5b8;  /* Defines the reusable theme variable --muted as #a6b5b8. */
+  --green: #b2df85;  /* Defines the reusable theme variable --green as #b2df85. */
+  --cyan: #8ed8e6;  /* Defines the reusable theme variable --cyan as #8ed8e6. */
+  background: var(--background);  /* Sets background var(--background). */
+  color: var(--text);  /* Sets text color var(--text). */
+}  /* Closes this group of style declarations. */
+/* Styles .minecraft-theme .workspace-header with min height 72px, inner spacing 18px 32px, background #121b1f, border bottom 1px solid #354348. */
 .minecraft-theme .workspace-header { min-height:72px; padding:18px 32px; background:#121b1f; border-bottom:1px solid #354348; }
-.minecraft-theme .brand { color:#edf1e8; }
-.minecraft-theme .user-label { color:#a6b5b8; font-size:12px; }
+.minecraft-theme .brand { color:#edf1e8; }  /* Styles .minecraft-theme .brand with text color #edf1e8. */
+.minecraft-theme .user-label { color:#a6b5b8; font-size:12px; }  /* Styles .minecraft-theme .user-label with text color #a6b5b8, text size 12px. */
 
 /* Move the scenery behind the title and keep the controls stationary. */
+/* Styles .mc-panorama with height clamp(195px,19vw,282px), positioning model relative, overflow behavior hidden, isolation isolate, background #537d85, border bottom 4px solid #171a15. */
 .mc-panorama { height:clamp(195px,19vw,282px); position:relative; overflow:hidden; isolation:isolate; background:#537d85; border-bottom:4px solid #171a15; }
-.overworld-view {
-  --pan-distance: clamp(32px, 4vw, 72px);
-  position: absolute;
-  inset: 0 calc(0px - var(--pan-distance) - 2px);
+.overworld-view {  /* Groups the style rules for .overworld-view. */
+  --pan-distance: clamp(32px, 4vw, 72px);  /* Defines the reusable theme variable --pan-distance as clamp(32px, 4vw, 72px). */
+  position: absolute;  /* Sets positioning model absolute. */
+  inset: 0 calc(0px - var(--pan-distance) - 2px);  /* Sets inset 0 calc(0px - var(--pan-distance) - 2px). */
+  /* Sets background url('assets/minecraft/panorama-26-3.webp') 5…. */
   background: url('assets/minecraft/panorama-26-3.webp') 50% 52% / cover no-repeat;
-}
+}  /* Closes this group of style declarations. */
+/* Styles [data-minecraft-version="1.20.1"] .overworld-view with background image url('assets/minecraft/panorama-1-20-1.webp'). */
 [data-minecraft-version="1.20.1"] .overworld-view { background-image: url('assets/minecraft/panorama-1-20-1.webp'); }
+/* Styles .mc-panorama::after with content '', positioning model absolute, inset 0, background linear-gradient(90deg,#142019eb,#142019a6 26…, pointer events none. */
 .mc-panorama::after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#142019eb,#142019a6 26%,transparent 59%); pointer-events:none; }
+/* Styles .panorama-copy with positioning model absolute, left clamp(20px,4vw,65px), top 50%, visual transform translateY(-50%), stacking order 1. */
 .panorama-copy { position:absolute; left:clamp(20px,4vw,65px); top:50%; transform:translateY(-50%); z-index:1; }
+/* Styles .edition-label with layout mode flex, cross-axis alignment center, space between children 9px, text color #e1ecca, font 600 10px/1.2 system-ui,sans-serif, letter spacing 2px. */
 .edition-label { display:flex; align-items:center; gap:9px; color:#e1ecca; font:600 10px/1.2 system-ui,sans-serif; letter-spacing:2px; }
-.edition-label i { width:4px; height:4px; background:#acd36b; }
+.edition-label i { width:4px; height:4px; background:#acd36b; }  /* Styles .edition-label i with width 4px, height 4px, background #acd36b. */
+/* Styles .panorama-copy strong with layout mode block, text color #fffae6, font normal clamp(56px,7vw,96px)/.98 'VT323',mono…, text shadow 3px 4px #2a3125,5px 6px #162016. */
 .panorama-copy strong { display:block; color:#fffae6; font:normal clamp(56px,7vw,96px)/.98 'VT323',monospace; text-shadow:3px 4px #2a3125,5px 6px #162016; }
+/* Styles .minecraft-theme .panorama-copy p with outer spacing 5px 0 0, text color #eef1df, text size 14px. */
 .minecraft-theme .panorama-copy p { margin:5px 0 0; color:#eef1df; font-size:14px; }
+/* Styles .texture-credit with positioning model absolute, right 10px, bottom 8px, stacking order 1, background #162019db, inner spacing 4px 7px and additional layout rules. */
 .texture-credit { position:absolute; right:10px; bottom:8px; z-index:1; background:#162019db; padding:4px 7px; color:#edf4dd; font-size:10px; }
+/* Styles .inventory-slot with layout mode inline-grid, place items center, width 32px, height 32px, flex shrink 0, background #302f2b and additional layout rules. */
 .inventory-slot { display:inline-grid; place-items:center; width:32px; height:32px; flex-shrink:0; background:#302f2b; border:2px solid; border-color:#181916 #686a5d #686a5d #181916; }
+/* Styles .inventory-slot img,.connection-block with image rendering pixelated, object fit contain. */
 .inventory-slot img,.connection-block { image-rendering:pixelated; object-fit:contain; }
+/* Styles .connection-block with outer spacing 0 auto 18px, layout mode block, filter drop-shadow(0 6px 0 #070d0a50). */
 .connection-block { margin:0 auto 18px; display:block; filter:drop-shadow(0 6px 0 #070d0a50); }
-.audit-status { margin-left:5px; color:#bbc5b9; }
-.audit-actions { flex-wrap:wrap; }
+.audit-status { margin-left:5px; color:#bbc5b9; }  /* Styles .audit-status with margin left 5px, text color #bbc5b9. */
+.audit-actions { flex-wrap:wrap; }  /* Styles .audit-actions with flex wrap wrap. */
 
-@media (prefers-reduced-motion:no-preference) {
+@media (prefers-reduced-motion:no-preference) {  /* Restricts the enclosed layout rules to (prefers-reduced-motion:no-preference). */
+  /* Styles .overworld-view with animation panorama-sweep 24s ease-in-out infinite, will change transform. */
   .overworld-view { animation:panorama-sweep 24s ease-in-out infinite; will-change:transform; }
+  /* Styles .connection-block with animation block-float 4s ease-in-out infinite alternat…. */
   .connection-block { animation:block-float 4s ease-in-out infinite alternate; }
+  /* Styles .minecraft-theme .workspace-sidebar nav button:hover img with visual transform translateY(-2px). */
   .minecraft-theme .workspace-sidebar nav button:hover img { transform:translateY(-2px); }
-  .minecraft-theme .button:active { translate:0 2px; }
+  .minecraft-theme .button:active { translate:0 2px; }  /* Styles .minecraft-theme .button:active with translate 0 2px. */
+  /* Styles .minecraft-theme .inventory-slot img with animated transition transform .15s ease-out. */
   .minecraft-theme .inventory-slot img { transition:transform .15s ease-out; }
+  /* Styles .mc-panorama.offscreen-motion .overworld-view,.motion-paused .overworld-… with animation play state paused. */
   .mc-panorama.offscreen-motion .overworld-view,.motion-paused .overworld-view,.motion-paused .connection-block { animation-play-state:paused; }
-}
-@keyframes block-float { to { transform:translateY(-4px); } }
+}  /* Closes this group of style declarations. */
+@keyframes block-float { to { transform:translateY(-4px); } }  /* Defines the animation sequence block-float . */
 
 /* Stone surfaces, emerald actions and a consistent navigation rail. */
+/* Styles .minecraft-theme .workspace with grid columns 230px minmax(0,1fr), min height calc(100vh - 302px). */
 .minecraft-theme .workspace { grid-template-columns:230px minmax(0,1fr); min-height:calc(100vh - 302px); }
+/* Styles .minecraft-theme .workspace-sidebar with min width 0, inner spacing 27px 17px, background linear-gradient(#1b211bef,#171d18f4),url('as…, border right 2px solid #3f4537. */
 .minecraft-theme .workspace-sidebar { min-width:0; padding:27px 17px; background:linear-gradient(#1b211bef,#171d18f4),url('assets/minecraft/oak_planks.png?v=vanilla') 0 0 / 64px; border-right:2px solid #3f4537; }
+/* Styles .minecraft-theme .current-game with layout mode flex, cross-axis alignment center, space between children 13px, inner spacing 0 9px 24px, outer spacing 0 0 22px, border bottom 1px solid #2d3c41. */
 .minecraft-theme .current-game { display:flex; align-items:center; gap:13px; padding:0 9px 24px; margin:0 0 22px; border-bottom:1px solid #2d3c41; }
+/* Styles .minecraft-theme .current-game strong with layout mode block, outer spacing 0, font normal 25px/1 'VT323',monospace, text color #e9efde. */
 .minecraft-theme .current-game strong { display:block; margin:0; font:normal 25px/1 'VT323',monospace; color:#e9efde; }
+/* Styles .minecraft-theme .current-game small with layout mode block, margin top 5px, text color #9aaaab, text size 8px, letter spacing 1.4px. */
 .minecraft-theme .current-game small { display:block; margin-top:5px; color:#9aaaab; font-size:8px; letter-spacing:1.4px; }
+/* Styles .minecraft-theme .workspace-sidebar nav with layout mode grid, space between children 7px. */
 .minecraft-theme .workspace-sidebar nav { display:grid; gap:7px; }
+/* Styles .minecraft-theme .workspace-sidebar nav button with layout mode flex, cross-axis alignment center, space between children 12px, inner spacing 7px 9px, edge 1px solid transparent, corner radius 1px and additional layout rules. */
 .minecraft-theme .workspace-sidebar nav button { display:flex; align-items:center; gap:12px; padding:7px 9px; border:1px solid transparent; border-radius:1px; font-size:13px; color:#b5c1c2; transition:background .15s,color .15s; }
+/* Styles .minecraft-theme .workspace-sidebar nav button:hover with background #233135, text color #f3f6ea. */
 .minecraft-theme .workspace-sidebar nav button:hover { background:#233135; color:#f3f6ea; }
+/* Styles .minecraft-theme .workspace-sidebar nav button.active with background linear-gradient(90deg,#304636,#24352e), edge 1px solid #4a6543, border left 3px solid #b2df85, text color #ccecac, padding left 7px, shadow 0 2px 8px #0002. */
 .minecraft-theme .workspace-sidebar nav button.active { background:linear-gradient(90deg,#304636,#24352e); border:1px solid #4a6543; border-left:3px solid #b2df85; color:#ccecac; padding-left:7px; box-shadow:0 2px 8px #0002; }
+/* Styles .minecraft-theme .workspace-main with inner spacing 32px, max width 1500px, background radial-gradient(ellipse at 100% 0,#263e3926,…. */
 .minecraft-theme .workspace-main { padding:32px; max-width:1500px; background:radial-gradient(ellipse at 100% 0,#263e3926,transparent 55%); }
+/* Styles .minecraft-theme .workspace-title with cross-axis alignment flex-end, space between children 22px, margin bottom 25px. */
 .minecraft-theme .workspace-title { align-items:flex-end; gap:22px; margin-bottom:25px; }
+/* Styles .minecraft-theme .workspace-title .eyebrow with text color #a6c38c, text size 9px, letter spacing 2px, margin bottom 10px. */
 .minecraft-theme .workspace-title .eyebrow { color:#a6c38c; font-size:9px; letter-spacing:2px; margin-bottom:10px; }
+/* Styles .minecraft-theme .workspace-title h1 with font normal clamp(34px,3.2vw,46px)/1 'VT323',mono…, letter spacing 0, margin bottom 9px. */
 .minecraft-theme .workspace-title h1 { font:normal clamp(34px,3.2vw,46px)/1 'VT323',monospace; letter-spacing:0; margin-bottom:9px; }
+/* Styles .minecraft-theme .workspace-title p with text color #a8b8bc, text size 12px, line height 1.7, max width 610px. */
 .minecraft-theme .workspace-title p { color:#a8b8bc; font-size:12px; line-height:1.7; max-width:610px; }
+/* Styles .minecraft-theme .workspace-title > .actions with flex shrink 0, space between children 10px. */
 .minecraft-theme .workspace-title > .actions { flex-shrink:0; gap:10px; }
+/* Styles .minecraft-theme .button with min height 38px, corner radius 1px, edge 1px solid #60665b, text color #dce6df, background #263236, shadow inset 0 1px #ffffff0b,0 2px 0 #080e11 and additional layout rules. */
 .minecraft-theme .button { min-height:38px; border-radius:1px; border:1px solid #60665b; color:#dce6df; background:#263236; box-shadow:inset 0 1px #ffffff0b,0 2px 0 #080e11; font-size:12px; transition:background .15s,border-color .15s; }
+/* Styles .minecraft-theme .button:hover with border color #8ea19a, background #324247, visual transform none. */
 .minecraft-theme .button:hover { border-color:#8ea19a; background:#324247; transform:none; }
+/* Styles .minecraft-theme .button.primary with background #9ac56c, text color #17220f, border color #c6eba4, shadow inset 0 1px #e7fac9,0 3px 0 #49643b, text weight 650. */
 .minecraft-theme .button.primary { background:#9ac56c; color:#17220f; border-color:#c6eba4; box-shadow:inset 0 1px #e7fac9,0 3px 0 #49643b; font-weight:650; }
-.minecraft-theme .button.primary:hover { background:#c4e99e; }
+.minecraft-theme .button.primary:hover { background:#c4e99e; }  /* Styles .minecraft-theme .button.primary:hover with background #c4e99e. */
+/* Styles .minecraft-theme .button.danger with text color #ffb9b0, background #382929, border color #80504d. */
 .minecraft-theme .button.danger { color:#ffb9b0; background:#382929; border-color:#80504d; }
+/* Styles .minecraft-theme input,.minecraft-theme select,.minecraft-theme textarea with background #111b20, border color #475b60, text color #e7eeea, corner radius 4px, text size 13px. */
 .minecraft-theme input,.minecraft-theme select,.minecraft-theme textarea { background:#111b20; border-color:#475b60; color:#e7eeea; border-radius:4px; font-size:13px; }
+/* Styles .minecraft-theme .server-select with max width 210px, min height 38px. */
 .minecraft-theme .server-select { max-width:210px; min-height:38px; }
-.minecraft-theme label { color:#bac9c8; }
-.minecraft-theme .text-link { color:#bbd0cb; }
+.minecraft-theme label { color:#bac9c8; }  /* Styles .minecraft-theme label with text color #bac9c8. */
+.minecraft-theme .text-link { color:#bbd0cb; }  /* Styles .minecraft-theme .text-link with text color #bbd0cb. */
+/* Styles .minecraft-theme p,.minecraft-theme .field-hint with text color #acbdbf. */
 .minecraft-theme p,.minecraft-theme .field-hint { color:#acbdbf; }
-.minecraft-theme .field-hint { font-size:11px; }
+.minecraft-theme .field-hint { font-size:11px; }  /* Styles .minecraft-theme .field-hint with text size 11px. */
+/* Styles .minecraft-theme .notice with background #20332b, edge 1px solid #3b5644, border left 3px solid #a7d47e, corner radius 4px, inner spacing 14px 17px, text color #c3dfad and additional layout rules. */
 .minecraft-theme .notice { background:#20332b; border:1px solid #3b5644; border-left:3px solid #a7d47e; border-radius:4px; padding:14px 17px; color:#c3dfad; font-size:11px; }
+/* Styles .minecraft-theme .notice.amber with background #342f23, border color #665b3c, border left color #ddbb71, text color #e8d2a4. */
 .minecraft-theme .notice.amber { background:#342f23; border-color:#665b3c; border-left-color:#ddbb71; color:#e8d2a4; }
+/* Styles .minecraft-theme .panel,.minecraft-theme .metric,.minecraft-theme .empty… with background #202923, edge 1px solid #475147, corner radius 2px, shadow 0 5px 15px #050c1026,inset 0 1px #ffffff04. */
 .minecraft-theme .panel,.minecraft-theme .metric,.minecraft-theme .empty-state { background:#202923; border:1px solid #475147; border-radius:2px; box-shadow:0 5px 15px #050c1026,inset 0 1px #ffffff04; }
+/* Styles .minecraft-theme .panel-heading with inner spacing 20px 23px, background linear-gradient(#273029eb,#273029eb),url('as…, border color #445143. */
 .minecraft-theme .panel-heading { padding:20px 23px; background:linear-gradient(#273029eb,#273029eb),url('assets/minecraft/stone.png?v=vanilla') 0 0 / 48px; border-color:#445143; }
+/* Styles .minecraft-theme .panel h2 with text color #e9eee3, text size 16px, text weight 600. */
 .minecraft-theme .panel h2 { color:#e9eee3; font-size:16px; font-weight:600; }
-.minecraft-theme .panel p { font-size:12px; line-height:1.85; }
-.minecraft-theme .panel-pad { padding:24px; }
-.minecraft-theme .metrics-grid { gap:16px; }
+.minecraft-theme .panel p { font-size:12px; line-height:1.85; }  /* Styles .minecraft-theme .panel p with text size 12px, line height 1.85. */
+.minecraft-theme .panel-pad { padding:24px; }  /* Styles .minecraft-theme .panel-pad with inner spacing 24px. */
+.minecraft-theme .metrics-grid { gap:16px; }  /* Styles .minecraft-theme .metrics-grid with space between children 16px. */
+/* Styles .minecraft-theme .metric with inner spacing 22px, border top 2px solid #a3cd79. */
 .minecraft-theme .metric { padding:22px; border-top:2px solid #a3cd79; }
-.minecraft-theme .metric:nth-child(2) { border-top-color:#80c7d5; }
-.minecraft-theme .metric:nth-child(3) { border-top-color:#dbbd79; }
-.minecraft-theme .metric:nth-child(4) { border-top-color:#b6a3d4; }
-.minecraft-theme .metric label { color:#b7c6c9; font-size:11px; }
+.minecraft-theme .metric:nth-child(2) { border-top-color:#80c7d5; }  /* Styles .minecraft-theme .metric:nth-child(2) with border top color #80c7d5. */
+.minecraft-theme .metric:nth-child(3) { border-top-color:#dbbd79; }  /* Styles .minecraft-theme .metric:nth-child(3) with border top color #dbbd79. */
+.minecraft-theme .metric:nth-child(4) { border-top-color:#b6a3d4; }  /* Styles .minecraft-theme .metric:nth-child(4) with border top color #b6a3d4. */
+.minecraft-theme .metric label { color:#b7c6c9; font-size:11px; }  /* Styles .minecraft-theme .metric label with text color #b7c6c9, text size 11px. */
+/* Styles .minecraft-theme .metric strong with text color #eff4e9, text size 33px, outer spacing 12px 0 7px, font variant numeric tabular-nums. */
 .minecraft-theme .metric strong { color:#eff4e9; font-size:33px; margin:12px 0 7px; font-variant-numeric:tabular-nums; }
+/* Styles .minecraft-theme .metric strong small with text color #b5c6c2, text size 12px. */
 .minecraft-theme .metric strong small { color:#b5c6c2; font-size:12px; }
+/* Styles .minecraft-theme .metric > small with text color #9fb2b6, text size 10px. */
 .minecraft-theme .metric > small { color:#9fb2b6; font-size:10px; }
+/* Styles .minecraft-theme .definition-list > div,.minecraft-theme .step,.minecraf… with border color #34464a. */
 .minecraft-theme .definition-list > div,.minecraft-theme .step,.minecraft-theme .setting-row { border-color:#34464a; }
+/* Styles .minecraft-theme .definition-list dt with text color #9fb4b9, text size 12px. */
 .minecraft-theme .definition-list dt { color:#9fb4b9; font-size:12px; }
+/* Styles .minecraft-theme .definition-list dd with text color #e3eadd, text size 12px. */
 .minecraft-theme .definition-list dd { color:#e3eadd; font-size:12px; }
+/* Styles .minecraft-theme th with text color #b2c4c7, background #152126, text size 10px. */
 .minecraft-theme th { color:#b2c4c7; background:#152126; font-size:10px; }
-.minecraft-theme td { color:#c5d2d1; font-size:12px; }
+.minecraft-theme td { color:#c5d2d1; font-size:12px; }  /* Styles .minecraft-theme td with text color #c5d2d1, text size 12px. */
+/* Styles .minecraft-theme td,.minecraft-theme th with border color #304247, inner spacing 16px 22px. */
 .minecraft-theme td,.minecraft-theme th { border-color:#304247; padding:16px 22px; }
-.minecraft-theme td strong { color:#eef2e8; }
-.minecraft-theme tbody tr:hover { background:#223237; }
-.minecraft-theme .table-note { color:#9bb1b6; font-size:11px; }
+.minecraft-theme td strong { color:#eef2e8; }  /* Styles .minecraft-theme td strong with text color #eef2e8. */
+.minecraft-theme tbody tr:hover { background:#223237; }  /* Styles .minecraft-theme tbody tr:hover with background #223237. */
+.minecraft-theme .table-note { color:#9bb1b6; font-size:11px; }  /* Styles .minecraft-theme .table-note with text color #9bb1b6, text size 11px. */
+/* Styles .minecraft-theme .tag with text size 9px, inner spacing 4px 7px, corner radius 3px. */
 .minecraft-theme .tag { font-size:9px; padding:4px 7px; border-radius:3px; }
+/* Styles .minecraft-theme .tag.green with text color #c1e99e, border color #537042, background #293d2d. */
 .minecraft-theme .tag.green { color:#c1e99e; border-color:#537042; background:#293d2d; }
+/* Styles .minecraft-theme .tag.amber with text color #edcf91, border color #6d5d38, background #393222. */
 .minecraft-theme .tag.amber { color:#edcf91; border-color:#6d5d38; background:#393222; }
-.minecraft-theme .telemetry-chart { height:265px; padding:19px; }
+.minecraft-theme .telemetry-chart { height:265px; padding:19px; }  /* Styles .minecraft-theme .telemetry-chart with height 265px, inner spacing 19px. */
+/* Styles .minecraft-theme .telemetry-chart text with fill #acbec2, text size 10px. */
 .minecraft-theme .telemetry-chart text { fill:#acbec2; font-size:10px; }
+/* Styles .minecraft-theme .empty-state with inner spacing 54px 28px, background radial-gradient(ellipse at 50% 0,#35534455,t…. */
 .minecraft-theme .empty-state { padding:54px 28px; background:radial-gradient(ellipse at 50% 0,#35534455,transparent 65%),#192428; }
 
+/* Styles .minecraft-theme .empty-state h2 with text size 26px, text color #edf1e4. */
 .minecraft-theme .empty-state h2 { font-size:26px; color:#edf1e4; }
+/* Styles .minecraft-theme .empty-state p with max width 490px, text color #b4c4c5, text size 13px. */
 .minecraft-theme .empty-state p { max-width:490px; color:#b4c4c5; font-size:13px; }
+/* Styles .minecraft-theme .empty-state .field-hint with text size 11px, text color #98aeb2. */
 .minecraft-theme .empty-state .field-hint { font-size:11px; color:#98aeb2; }
+/* Styles .minecraft-theme .code with background #0e181d, border color #384d53, text color #bad6a6, text size 12px. */
 .minecraft-theme .code { background:#0e181d; border-color:#384d53; color:#bad6a6; font-size:12px; }
 
-.danger-zone { margin-top:25px; border-color:#80504d!important; }
-.danger-zone p { margin:16px 0 20px; }
+.danger-zone { margin-top:25px; border-color:#80504d!important; }  /* Styles .danger-zone with margin top 25px, border color #80504d!important. */
+.danger-zone p { margin:16px 0 20px; }  /* Styles .danger-zone p with outer spacing 16px 0 20px. */
 
 /* Horizontal navigation on smaller screens; content never forces page overflow. */
 
+/* Restricts the enclosed layout rules to (max-width:1200px). */
 @media (max-width:1200px) { .minecraft-theme .workspace-title { align-items:flex-start; flex-direction:column; }.minecraft-theme .workspace-main { padding:26px; } }
-@media (max-width:960px) {
-  .minecraft-theme .workspace { grid-template-columns:minmax(0,1fr); }
+@media (max-width:960px) {  /* Restricts the enclosed layout rules to (max-width:960px). */
+  .minecraft-theme .workspace { grid-template-columns:minmax(0,1fr); }  /* Styles .minecraft-theme .workspace with grid columns minmax(0,1fr). */
+  /* Styles .minecraft-theme .workspace-sidebar with inner spacing 14px 20px, border right 0, border bottom 1px solid #34464a. */
   .minecraft-theme .workspace-sidebar { padding:14px 20px; border-right:0; border-bottom:1px solid #34464a; }
-  .minecraft-theme .current-game { display:none; }
+  .minecraft-theme .current-game { display:none; }  /* Styles .minecraft-theme .current-game with layout mode none. */
+  /* Styles .minecraft-theme .workspace-sidebar nav with layout mode flex, overflow x auto, max width 100%, padding bottom 4px, scrollbar color #4b615d #182327. */
   .minecraft-theme .workspace-sidebar nav { display:flex; overflow-x:auto; max-width:100%; padding-bottom:4px; scrollbar-color:#4b615d #182327; }
+  /* Styles .minecraft-theme .workspace-sidebar nav button with flex shrink 0, inner spacing 11px 13px, white space nowrap. */
   .minecraft-theme .workspace-sidebar nav button { flex-shrink:0; padding:11px 13px; white-space:nowrap; }
+  /* Styles .minecraft-theme .workspace-sidebar nav button.active with padding left 11px. */
   .minecraft-theme .workspace-sidebar nav button.active { padding-left:11px; }
-  .minecraft-theme .two-columns { grid-template-columns:1fr; }
-  .mc-panorama { height:210px; }
-}
-@media (max-width:600px) {
+  .minecraft-theme .two-columns { grid-template-columns:1fr; }  /* Styles .minecraft-theme .two-columns with grid columns 1fr. */
+  .mc-panorama { height:210px; }  /* Styles .mc-panorama with height 210px. */
+}  /* Closes this group of style declarations. */
+@media (max-width:600px) {  /* Restricts the enclosed layout rules to (max-width:600px). */
+  /* Styles .minecraft-theme .workspace-header with inner spacing 16px, space between children 10px, min height 68px. */
   .minecraft-theme .workspace-header { padding:16px; gap:10px; min-height:68px; }
-  .minecraft-theme .workspace-header .user-label { display:none; }
-  .minecraft-theme .workspace-header .actions { gap:12px; }
-  .minecraft-theme .workspace-header .text-link { font-size:10px; }
+  .minecraft-theme .workspace-header .user-label { display:none; }  /* Styles .minecraft-theme .workspace-header .user-label with layout mode none. */
+  .minecraft-theme .workspace-header .actions { gap:12px; }  /* Styles .minecraft-theme .workspace-header .actions with space between children 12px. */
+  .minecraft-theme .workspace-header .text-link { font-size:10px; }  /* Styles .minecraft-theme .workspace-header .text-link with text size 10px. */
+  /* Styles .minecraft-theme .workspace-header .button with min height 32px, text size 10px, inner spacing 6px 9px. */
   .minecraft-theme .workspace-header .button { min-height:32px; font-size:10px; padding:6px 9px; }
-  .mc-panorama { height:176px; }
-  .overworld-view { background-position:65% 58%; }
-  .panorama-copy strong { font-size:53px; }
-  .edition-label { font-size:9px; letter-spacing:1.3px; }
+  .mc-panorama { height:176px; }  /* Styles .mc-panorama with height 176px. */
+  .overworld-view { background-position:65% 58%; }  /* Styles .overworld-view with background position 65% 58%. */
+  .panorama-copy strong { font-size:53px; }  /* Styles .panorama-copy strong with text size 53px. */
+  .edition-label { font-size:9px; letter-spacing:1.3px; }  /* Styles .edition-label with text size 9px, letter spacing 1.3px. */
+  /* Styles .mc-panorama::after with background linear-gradient(90deg,#10252bed,#17313ab0 55…. */
   .mc-panorama::after { background:linear-gradient(90deg,#10252bed,#17313ab0 55%,#17313a22); }
 
-  .minecraft-theme .workspace-sidebar { padding:10px 12px; }
+  .minecraft-theme .workspace-sidebar { padding:10px 12px; }  /* Styles .minecraft-theme .workspace-sidebar with inner spacing 10px 12px. */
+  /* Styles .minecraft-theme .workspace-sidebar nav with space between children 5px, width 16px, height 16px. */
   .minecraft-theme .workspace-sidebar nav { gap:5px; }.workspace-sidebar nav svg { width:16px; height:16px; }
+  /* Styles .minecraft-theme .workspace-sidebar nav button with text size 11px, space between children 8px. */
   .minecraft-theme .workspace-sidebar nav button { font-size:11px; gap:8px; }
-  .minecraft-theme .workspace-main { padding:25px 16px; }
+  .minecraft-theme .workspace-main { padding:25px 16px; }  /* Styles .minecraft-theme .workspace-main with inner spacing 25px 16px. */
+  /* Styles .minecraft-theme .workspace-title with margin bottom 23px, space between children 17px. */
   .minecraft-theme .workspace-title { margin-bottom:23px; gap:17px; }
-  .minecraft-theme .workspace-title h1 { font-size:34px; }
+  .minecraft-theme .workspace-title h1 { font-size:34px; }  /* Styles .minecraft-theme .workspace-title h1 with text size 34px. */
+  /* Styles .minecraft-theme .workspace-title > .actions with margin top 0, flex wrap wrap, width 100%. */
   .minecraft-theme .workspace-title > .actions { margin-top:0; flex-wrap:wrap; width:100%; }
-  .minecraft-theme .server-select { flex:1; min-width:120px; }
-  .minecraft-theme .metrics-grid { gap:10px; }
+  .minecraft-theme .server-select { flex:1; min-width:120px; }  /* Styles .minecraft-theme .server-select with flex 1, min width 120px. */
+  .minecraft-theme .metrics-grid { gap:10px; }  /* Styles .minecraft-theme .metrics-grid with space between children 10px. */
+  /* Styles .minecraft-theme .metric with inner spacing 17px 13px, text size 27px. */
   .minecraft-theme .metric { padding:17px 13px; }.minecraft-theme .metric strong { font-size:27px; }
-  .minecraft-theme .metric > small { font-size:9px; }
+  .minecraft-theme .metric > small { font-size:9px; }  /* Styles .minecraft-theme .metric > small with text size 9px. */
+  /* Styles .minecraft-theme .panel-pad,.minecraft-theme .panel-heading with inner spacing 18px. */
   .minecraft-theme .panel-pad,.minecraft-theme .panel-heading { padding:18px; }
-  .minecraft-theme .panel-heading { flex-wrap:wrap; }
+  .minecraft-theme .panel-heading { flex-wrap:wrap; }  /* Styles .minecraft-theme .panel-heading with flex wrap wrap. */
+  /* Styles .minecraft-theme .empty-state with inner spacing 36px 19px, text size 23px. */
   .minecraft-theme .empty-state { padding:36px 19px; }.minecraft-theme .empty-state h2 { font-size:23px; }
-  .minecraft-theme .definition-list > div { gap:12px; }
-  .minecraft-theme .setting-row { align-items:flex-start; }
+  .minecraft-theme .definition-list > div { gap:12px; }  /* Styles .minecraft-theme .definition-list > div with space between children 12px. */
+  .minecraft-theme .setting-row { align-items:flex-start; }  /* Styles .minecraft-theme .setting-row with cross-axis alignment flex-start. */
   
-}
+}  /* Closes this group of style declarations. */
 
 /* Keep the native text caret for typing in a server name or command. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) {  /* Restricts the enclosed layout rules to (hover: hover) and (pointer: fine). */
+  /* Styles .minecraft-theme with pointer appearance url('assets/minecraft/crosshair.png') 12 12,…. */
   .minecraft-theme { cursor: url('assets/minecraft/crosshair.png') 12 12, crosshair; }
+  /* Groups the style rules for .minecraft-theme :is(a[href], button, select, summary, input[type="checkbox"]). */
   .minecraft-theme :is(a[href], button, select, summary, input[type="checkbox"]) {
-    cursor: url('assets/minecraft/pickaxe-cursor.png') 4 6, pointer;
-  }
+    cursor: url('assets/minecraft/pickaxe-cursor.png') 4 6, pointer;  /* Sets pointer appearance url('assets/minecraft/pickaxe-cursor.png') 4…. */
+  }  /* Closes this group of style declarations. */
+  /* Styles .minecraft-theme :is(input:not([type="checkbox"]), textarea, [contentedi… with pointer appearance text. */
   .minecraft-theme :is(input:not([type="checkbox"]), textarea, [contenteditable="true"]) { cursor: text; }
-  .minecraft-theme :disabled { cursor: not-allowed; }
-}
+  .minecraft-theme :disabled { cursor: not-allowed; }  /* Styles .minecraft-theme :disabled with pointer appearance not-allowed. */
+}  /* Closes this group of style declarations. */
 
+/* Styles .igso-chunks with positioning model relative, layout mode grid, grid columns repeat(5,1fr), grid template rows repeat(5,1fr), space between children 1px, width 10rem and additional layout rules. */
 .igso-chunks { position:relative; display:grid; grid-template-columns:repeat(5,1fr); grid-template-rows:repeat(5,1fr); gap:1px; width:10rem; aspect-ratio:1; background:#151a17; margin:.6rem 0 1rem; }
+/* Styles .igso-chunks i with positioning model absolute, width 8px, height 8px, background #fff, edge 2px solid #111, corner radius 50% and additional layout rules. */
 .igso-chunks i { position:absolute; width:8px; height:8px; background:#fff; border:2px solid #111; border-radius:50%; transform:translate(-50%,-50%); }
+/* Styles .player-maps with layout mode grid, grid columns repeat(auto-fit,minmax(min(16rem,100%),1fr)), space between children 1.5rem. */
 .player-maps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr)); gap:1.5rem; }
+/* Styles .igso-chunks canvas with width 100%, height 100%, grid area 1/1/-1/-1, image rendering pixelated. */
 .igso-chunks canvas { width:100%; height:100%; grid-area:1/1/-1/-1; image-rendering:pixelated; }
 
-.player-maps figure { margin: .6rem 0 1rem; }
-.player-maps figcaption { font-size: .8rem; }
+.player-maps figure { margin: .6rem 0 1rem; }  /* Styles .player-maps figure with outer spacing .6rem 0 1rem. */
+.player-maps figcaption { font-size: .8rem; }  /* Styles .player-maps figcaption with text size .8rem. */
+/* Styles .igso-chunks with width min(100%, 20rem), outer spacing 0 0 .25rem, background repeating-conic-gradient(#39454a 0% 25%, #4f…. */
 .igso-chunks { width: min(100%, 20rem); margin: 0 0 .25rem; background: repeating-conic-gradient(#39454a 0% 25%, #4f5d61 0% 50%) 0 0 / 12px 12px; }
+/* Styles .igso-chunks i.direction-marker with width 12px, height 15px, background #ff6852, edge 0, corner radius 0, clip path polygon(50% 0,100% 100%,50% 73%,0 100%). */
 .igso-chunks i.direction-marker { width: 12px; height: 15px; background: #ff6852; border: 0; border-radius: 0; clip-path: polygon(50% 0,100% 100%,50% 73%,0 100%); }
 /* ○ Supporting | Style the Minecraft workspace, including its colors, type and panels. */

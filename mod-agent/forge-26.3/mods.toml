@@ -1,24 +1,24 @@
-modLoader="javafml"
-loaderVersion="[66,)"
-license="All Rights Reserved"
+modLoader="javafml"  # Configures modLoader for the Forge connector.
+loaderVersion="[66,)"  # Configures loaderVersion for the Forge connector.
+license="All Rights Reserved"  # Configures license for the Forge connector.
 
-[[mods]]
-modId="igso_monitor"
-version="2.4.3"
-displayName="IGSO Minecraft Connector"
-displayTest="IGNORE_ALL_VERSION"
-description="Sends aggregate Minecraft server readings to the configured IGSO dashboard."
+[[mods]]  # Defines a loader metadata section for mods.
+modId="igso_monitor"  # Configures modId for the Forge connector.
+version="2.4.3"  # Configures version for the Forge connector.
+displayName="IGSO Minecraft Connector"  # Configures displayName for the Forge connector.
+displayTest="IGNORE_ALL_VERSION"  # Configures displayTest for the Forge connector.
+description="Sends aggregate Minecraft server readings to the configured IGSO dashboard."  # Configures description for the Forge connector.
 
-[[dependencies.igso_monitor]]
-modId="minecraft"
-mandatory=true
-versionRange="[26.3]"
-ordering="NONE"
-side="SERVER"
+[[dependencies.igso_monitor]]  # Defines a loader metadata section for dependencies.igso_monitor.
+modId="minecraft"  # Configures modId for the Forge connector.
+mandatory=true  # Configures mandatory for the Forge connector.
+versionRange="[26.3]"  # Configures versionRange for the Forge connector.
+ordering="NONE"  # Configures ordering for the Forge connector.
+side="SERVER"  # Configures side for the Forge connector.
 
-[[dependencies.igso_monitor]]
-modId="forge"
-mandatory=true
-versionRange="[66.1.5,67)"
-ordering="NONE"
-side="SERVER"
+[[dependencies.igso_monitor]]  # Defines a loader metadata section for dependencies.igso_monitor.
+modId="forge"  # Configures modId for the Forge connector.
+mandatory=true  # Configures mandatory for the Forge connector.
+versionRange="[66.1.5,67)"  # Configures versionRange for the Forge connector.
+ordering="NONE"  # Configures ordering for the Forge connector.
+side="SERVER"  # Configures side for the Forge connector.

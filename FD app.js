@@ -1,15 +1,15 @@
-import { hasHeartbeat, hasCurrentMap } from './supabase/functions/igso-api/heartbeat.js';
-import {mount} from './controls.js?v=gp2-review2'; // # Load the owner controls with the receipt display.
-import {currentForecast} from './live-checks.js'; // # Use the sample clock even during a slow network request.
-import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './live-monitor.js?v=connector-243';
-import { pairWorld } from './pairing.js?v=connector-243';
-import { manageInvites, bindShared, sharedPage } from './sharing.js?v=gp2-export1';
-import { agentConfig, loaderField } from './monitoring.js?v=connector-243';
-import { showAccountSecurity } from './account-security.js?v=accounts-live-22';
-import { api, openApp, escapeHtml as safe, download } from './api.js?v=accounts-live-22';
-import { hasSavedSession, readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './session.js?v=accounts-live-22';
-import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './pages.js?v=connector-22';
-import { forecastPanel, versionField, dashboardShell, updateOverviewAge, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './dashboard.js?v=gp2-export1';
+import { hasHeartbeat, hasCurrentMap } from './supabase/functions/igso-api/BD heartbeat.js';
+import {mount} from './FD controls.js?v=gp2-review2'; // # Load the owner controls with the receipt display.
+import {currentForecast} from './FD live-checks.js'; // # Use the sample clock even during a slow network request.
+import {crashPanel,playersPanel,exportWaypoint,drawTerrain} from './FD live-monitor.js?v=connector-243';
+import { pairWorld } from './FD pairing.js?v=connector-243';
+import { manageInvites, bindShared, sharedPage } from './FD sharing.js?v=gp2-export1';
+import { agentConfig, loaderField } from './FD monitoring.js?v=connector-243';
+import { showAccountSecurity } from './FD account-security.js?v=accounts-live-22';
+import { api, openApp, escapeHtml as safe, download } from './FD api.js?v=accounts-live-22';
+import { hasSavedSession, readEmailAction, sendPasswordReset, changePassword, resendConfirmation, verifyAuthenticator, clearSession } from './FD session.js?v=accounts-live-22';
+import { landing, authPage, gameSelection, verificationPage, passwordChangePage } from './FD pages.js?v=connector-22';
+import { forecastPanel, versionField, dashboardShell, updateOverviewAge, overview, history, predictions, remediation, agentSetup, settingsPage, livePlayers } from './FD dashboard.js?v=gp2-export1';
 
 // Only navigation and current UI state live here. Server records come from the API.
 let user = null;

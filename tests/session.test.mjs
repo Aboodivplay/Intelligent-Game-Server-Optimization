@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const moduleUrl = new URL('../session.js', import.meta.url);
+const moduleUrl = new URL('../FD%20session.js', import.meta.url);
 const profile = { id: 'account-1', user_metadata: { name: 'Sam' }, factors: [] };
 
 function session(token, user = profile, lifetime = 3600) {

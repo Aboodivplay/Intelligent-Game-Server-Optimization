@@ -1,11 +1,11 @@
-import { hasHeartbeat, hasCurrentMap } from '../supabase/functions/igso-api/heartbeat.js';
+import { hasHeartbeat, hasCurrentMap } from '../supabase/functions/igso-api/BD heartbeat.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 // Use a fake transport to exercise mailing without sending an actual email.
 globalThis.Deno={env:{get:k=>({RESEND_API_KEY:'fixture',IGSO_ALERT_FROM:'fixture@example.invalid'})[k]}};
 // Exercise both ingestion and the privileged reader used by the two owner endpoints.
-const {privateMap,recordCrash,saveReading,monitorView}=await import('../supabase/functions/igso-api/monitoring.ts');
+const {privateMap,recordCrash,saveReading,monitorView}=await import('../supabase/functions/igso-api/BD monitoring.ts');
 const id='00000000-0000-4000-8000-000000000001';
 const server={id,owner_id:'owner',threshold:80,minecraft_version:'26.3',loader:'Fabric'};
 
@@ -155,7 +155,7 @@ test('telemetry stores the connector launch ID and accepts legacy untagged reque
     return next(specifier,context);
   }});
   try {
-    await import('../supabase/functions/igso-api/index.ts');
+    await import('../supabase/functions/igso-api/BD index.ts');
     const send = extra => handler(new Request('https://fixture.invalid/igso-api/telemetry',{
       method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ 'a'.repeat(64)},
       body:JSON.stringify({serverId:id,sampleId:crypto.randomUUID(),timestamp:new Date(Date.now()-60000).toISOString(),

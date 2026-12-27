@@ -1,11 +1,11 @@
-import { hasHeartbeat, hasCurrentMap } from './supabase/functions/igso-api/heartbeat.js';
-import {slowdown,signals} from './controls.js?v=gp2-export1';
-import {crashPanel,playersPanel} from './live-monitor.js?v=connector-243';
-import { invitePanel } from './sharing.js?v=gp2-export1';
-import { loaderField, modGuide } from './monitoring.js?v=connector-243';
-import { escapeHtml as safe } from './api.js?v=accounts-live-22';
-import { brand } from './pages.js?v=connector-22';
-import { minecraftVersions } from './supabase/functions/igso-api/minecraft-versions.js';
+import { hasHeartbeat, hasCurrentMap } from './supabase/functions/igso-api/BD heartbeat.js';
+import {slowdown,signals} from './FD controls.js?v=gp2-export1';
+import {crashPanel,playersPanel} from './FD live-monitor.js?v=connector-243';
+import { invitePanel } from './FD sharing.js?v=gp2-export1';
+import { loaderField, modGuide } from './FD monitoring.js?v=connector-243';
+import { escapeHtml as safe } from './FD api.js?v=accounts-live-22';
+import { brand } from './FD pages.js?v=connector-22';
+import { minecraftVersions } from './supabase/functions/igso-api/BD minecraft-versions.js';
 
 export const dashboardTabs = ['Overview', 'Live players', 'Telemetry history', 'Predictions', 'Remediation', 'Agent setup', 'Settings'];
 

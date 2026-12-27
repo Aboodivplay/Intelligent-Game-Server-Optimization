@@ -1,6 +1,6 @@
-import {receiptMessage} from './live-checks.js'; // # Give the owner a readable explanation of the latest result.
-import { recordsCsv } from './record-export.js';
-import {api,escapeHtml as safe,download} from './api.js?v=accounts-live-22';
+import {receiptMessage} from './FD live-checks.js'; // # Give the owner a readable explanation of the latest result.
+import { recordsCsv } from './FD record-export.js';
+import {api,escapeHtml as safe,download} from './FD api.js?v=accounts-live-22';
 
 // [Sync] Format a timestamp for the local display.
 const stamp=t=>t?safe(new Date(t).toLocaleString()):'—';
@@ -79,7 +79,7 @@ export function render(d){
     field('lo','Minimum chunks',p.lo,4,9)+field('hi','Maximum chunks',p.hi,5,10)+'</div>'+
     check('enabled','Allow distance changes for this launch',p.enabled)+check('automatic','Automatically reduce one chunk on a new slowdown alert',p.automatic)+
     '<p>Automatic mode requires a verified reduction and restoration in this launch, a promoted model, and an 80% threshold. A restoration must be reviewed manually.</p><button class="button">Save controls</button></form></details>'+
-    '<details><summary>Slowdown model review</summary><p>Active model · '+safe(p.model?.version||'trend-1')+'</p><p>Upload a candidate trained with ml/slowdown.mjs. Verify its dataset and evaluation independently before promotion. The report is supplied by the owner.</p>'+
+    '<details><summary>Slowdown model review</summary><p>Active model · '+safe(p.model?.version||'trend-1')+'</p><p>Upload a candidate trained with ml/BD slowdown.mjs. Verify its dataset and evaluation independently before promotion. The report is supplied by the owner.</p>'+
     '<label>Candidate JSON<input type="file" accept=".json" id="candidate"></label>'+btn('candidate','Stage candidate')+report(p.candidate)+
     btn('promote','Promote reviewed candidate',!!p.candidate)+btn('baseline','Restore trend baseline',!!p.model)+'</details>'+
     '<details><summary>Export server records</summary><label>Records<select name="kind">'+['telemetry','forecasts','actions','alerts'].map(k=>'<option>'+k+'</option>').join('')+'</select></label>'+

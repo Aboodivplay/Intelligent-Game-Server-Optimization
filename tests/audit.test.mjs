@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.location = new URL('https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/');
-const { auditLog, dashboardShell, remediation } = await import('../dashboard.js');
+const { auditLog, dashboardShell, remediation } = await import('../FD dashboard.js');
 const early = { id: '42', action: 'Key rotated', detail: 'Forge', timestamp: '2026-10-10T12:00:00Z', cleared: true };
 const fresh = { ...early, id: '43', action: 'Policy saved', detail: '<example>', cleared: false };
 

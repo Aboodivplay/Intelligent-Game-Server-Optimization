@@ -1,4 +1,4 @@
-import {escapeHtml as safe} from './api.js?v=accounts-live-22';
+import {escapeHtml as safe} from './FD api.js?v=accounts-live-22';
 const titles={server_error:'Server exception',server_tick:'Exception during a server tick',ticking_entity:'Exception while updating an entity',ticking_block:'Exception while updating a block',watchdog:'Minecraft watchdog stopped an unresponsive server'};
 
 // [Sync] Render the available crash evidence for the selected server.

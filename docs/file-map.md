@@ -15,10 +15,10 @@ The left column follows a performance reading from the game to the browser. The 
 | Stage | Data flow |
 | --- | --- |
 | Collection | [ForgeMonitor.java](../mod-agent/forge-1.20.1/ForgeMonitor.java#L13) passes server events to [WorldLink.java](../mod-agent/common/WorldLink.java#L168), which records metrics such as tick rate, memory use and player count. |
-| Delivery and storage | [TelemetrySender.java](../mod-agent/common/TelemetrySender.java#L90) sends each reading to [index.ts](../supabase/functions/igso-api/index.ts#L203). The API validates the sample before storing it in PostgreSQL. |
-| Prediction | [monitoring.ts](../supabase/functions/igso-api/monitoring.ts#L88) uses separate models for slowdown and crash risk. It saves the results with the reading. |
-| Dashboard | [app.js](../app.js#L69) requests the selected server’s data through [api.js](../api.js#L9). The [dashboard endpoint](../supabase/functions/igso-api/index.ts#L437) checks ownership, then [dashboard.js](../dashboard.js#L79) displays the returned readings. |
-| Server control | [controls.js](../controls.js#L124) submits the owner’s decision. On a supported server, [DistanceControl.java](../mod-agent/common/DistanceControl.java#L23) checks the permit and reports the observed result. |
+| Delivery and storage | [TelemetrySender.java](../mod-agent/common/TelemetrySender.java#L90) sends each reading to [BD index.ts](../supabase/functions/igso-api/BD%20index.ts#L203). The API validates the sample before storing it in PostgreSQL. |
+| Prediction | [BD monitoring.ts](../supabase/functions/igso-api/BD%20monitoring.ts#L88) uses separate models for slowdown and crash risk. It saves the results with the reading. |
+| Dashboard | [FD app.js](../FD%20app.js#L69) requests the selected server’s data through [FD api.js](../FD%20api.js#L9). The [dashboard endpoint](../supabase/functions/igso-api/BD%20index.ts#L437) checks ownership, then [FD dashboard.js](../FD%20dashboard.js#L79) displays the returned readings. |
+| Server control | [FD controls.js](../FD%20controls.js#L124) submits the owner’s decision. On a supported server, [DistanceControl.java](../mod-agent/common/DistanceControl.java#L23) checks the permit and reports the observed result. |
 
 ## Function notation
 
@@ -31,29 +31,31 @@ The left column follows a performance reading from the game to the browser. The 
 
 ## File directory
 
+`FD` identifies frontend modules that run in the browser. `BD` identifies backend and model modules. The browser also imports shared BD helpers for timing and version checks. The [Supabase entry point](../supabase/functions/igso-api/index.ts) loads [BD index.ts](../supabase/functions/igso-api/BD%20index.ts). Public HTML addresses remain unchanged.
+
 **★ Core component** · **◆ Feature module** · **○ Supporting file**
 
 ### Frontend and dashboard
 
 | Role | File | Responsibility |
 | --- | --- | --- |
-| ★ | [index.html](../index.html) | Loads the stylesheets and app.js and provides containers for the application, notifications and dialogs. |
-| ★ | [app.js](../app.js) | Selects the active screen, loads data through api.js and connects user actions to the rendered page. |
-| ★ | [dashboard.js](../dashboard.js) | Renders the selected server’s metrics, charts, forecast panels and settings using data supplied by app.js. |
-| ★ | [api.js](../api.js) | Adds session credentials to dashboard requests and reports API errors to the interface. |
-| ◆ | [config.js](../config.js) | Provides the browser with public connection settings for the API and authentication service. |
-| ◆ | [pages.js](../pages.js) | Renders the public navigation, landing page and sign-in forms. |
-| ◆ | [session.js](../session.js) | Manages sign-in, saved sessions, token renewal and account recovery. |
-| ◆ | [account-security.js](../account-security.js) | Connects the account security dialog to authenticator enrollment and verification. |
-| ◆ | [pairing.js](../pairing.js) | Submits a world’s pairing code to the backend and refreshes the dashboard after linking. |
-| ◆ | [monitoring.js](../monitoring.js) | Displays loader choices, installation steps and connector settings. |
-| ◆ | [sharing.js](../sharing.js) | Manages invitations and displays the sections assigned to each observer. |
-| ◆ | [controls.js](../controls.js) | Displays proposed actions and submits the owner’s decisions to the backend. |
-| ◆ | [live-checks.js](../live-checks.js) | Checks forecast freshness and translates execution receipts into status messages. |
-| ◆ | [live-monitor.js](../live-monitor.js) | Draws private player maps and displays waypoint and crash information. |
-| ○ | [record-export.js](../record-export.js) | Converts selected records to CSV and escapes special characters. |
-| ○ | [styles.css](../styles.css) | Defines shared typography, layout, form styling and responsive behavior. |
-| ○ | [minecraft.css](../minecraft.css) | Defines the workspace colors, typography and panel layout. |
+| ★ | [index.html](../index.html) | Loads the stylesheets and FD app.js and provides containers for the application, notifications and dialogs. |
+| ★ | [FD app.js](../FD%20app.js) | Selects the active screen, loads data through FD api.js and connects user actions to the rendered page. |
+| ★ | [FD dashboard.js](../FD%20dashboard.js) | Renders the selected server’s metrics, charts, forecast panels and settings using data supplied by FD app.js. |
+| ★ | [FD api.js](../FD%20api.js) | Adds session credentials to dashboard requests and reports API errors to the interface. |
+| ◆ | [FD config.js](../FD%20config.js) | Provides the browser with public connection settings for the API and authentication service. |
+| ◆ | [FD pages.js](../FD%20pages.js) | Renders the public navigation, landing page and sign-in forms. |
+| ◆ | [FD session.js](../FD%20session.js) | Manages sign-in, saved sessions, token renewal and account recovery. |
+| ◆ | [FD account-security.js](../FD%20account-security.js) | Connects the account security dialog to authenticator enrollment and verification. |
+| ◆ | [FD pairing.js](../FD%20pairing.js) | Submits a world’s pairing code to the backend and refreshes the dashboard after linking. |
+| ◆ | [FD monitoring.js](../FD%20monitoring.js) | Displays loader choices, installation steps and connector settings. |
+| ◆ | [FD sharing.js](../FD%20sharing.js) | Manages invitations and displays the sections assigned to each observer. |
+| ◆ | [FD controls.js](../FD%20controls.js) | Displays proposed actions and submits the owner’s decisions to the backend. |
+| ◆ | [FD live-checks.js](../FD%20live-checks.js) | Checks forecast freshness and translates execution receipts into status messages. |
+| ◆ | [FD live-monitor.js](../FD%20live-monitor.js) | Draws private player maps and displays waypoint and crash information. |
+| ○ | [FD record-export.js](../FD%20record-export.js) | Converts selected records to CSV and escapes special characters. |
+| ○ | [FD styles.css](../FD%20styles.css) | Defines shared typography, layout, form styling and responsive behavior. |
+| ○ | [FD minecraft.css](../FD%20minecraft.css) | Defines the workspace colors, typography and panel layout. |
 
 ### Minecraft connector
 
@@ -81,31 +83,31 @@ The left column follows a performance reading from the game to the browser. The 
 
 | Role | File | Responsibility |
 | --- | --- | --- |
-| ★ | [index.ts](../supabase/functions/igso-api/index.ts) | Authenticates requests, validates incoming readings and handles dashboard and observer requests. |
-| ★ | [monitoring.ts](../supabase/functions/igso-api/monitoring.ts) | Computes and saves forecasts when readings arrive. It checks ownership before returning private map data. |
-| ★ | [slowdown.js](../supabase/functions/igso-api/slowdown.js) | Checks sample continuity, calculates four performance features and estimates slowdown risk for the next five minutes. |
-| ◆ | [prediction.js](../supabase/functions/igso-api/prediction.js) | Runs the crash prediction model and estimates how sensitive its score is to each input. |
-| ◆ | [heartbeat.js](../supabase/functions/igso-api/heartbeat.js) | Checks the age of the last server reading and whether a private map is still current. |
-| ◆ | [world-pairing.ts](../supabase/functions/igso-api/world-pairing.ts) | Handles registration, claiming and status checks for one-time world pairing. |
-| ◆ | [shared-history.js](../supabase/functions/igso-api/shared-history.js) | Restricts history exports to the records and fields an invited reader may access. |
-| ○ | [minecraft-versions.js](../supabase/functions/igso-api/minecraft-versions.js) | Lists the supported loader and Minecraft version combinations. |
+| ★ | [BD index.ts](../supabase/functions/igso-api/BD%20index.ts) | Authenticates requests, validates incoming readings and handles dashboard and observer requests. |
+| ★ | [BD monitoring.ts](../supabase/functions/igso-api/BD%20monitoring.ts) | Computes and saves forecasts when readings arrive. It checks ownership before returning private map data. |
+| ★ | [BD slowdown.js](../supabase/functions/igso-api/BD%20slowdown.js) | Checks sample continuity, calculates four performance features and estimates slowdown risk for the next five minutes. |
+| ◆ | [BD prediction.js](../supabase/functions/igso-api/BD%20prediction.js) | Runs the crash prediction model and estimates how sensitive its score is to each input. |
+| ◆ | [BD heartbeat.js](../supabase/functions/igso-api/BD%20heartbeat.js) | Checks the age of the last server reading and whether a private map is still current. |
+| ◆ | [BD world-pairing.ts](../supabase/functions/igso-api/BD%20world-pairing.ts) | Handles registration, claiming and status checks for one-time world pairing. |
+| ◆ | [BD shared-history.js](../supabase/functions/igso-api/BD%20shared-history.js) | Restricts history exports to the records and fields an invited reader may access. |
+| ○ | [BD minecraft-versions.js](../supabase/functions/igso-api/BD%20minecraft-versions.js) | Lists the supported loader and Minecraft version combinations. |
 
 ### Offline model training and evaluation
 
 | Role | File | Responsibility |
 | --- | --- | --- |
-| ★ | [ml/slowdown.mjs](../ml/slowdown.mjs) | Trains a slowdown model from exported readings. Entire world launches are kept together when splitting training, validation and test data. |
-| ◆ | [ml/evaluate-slowdown.mjs](../ml/evaluate-slowdown.mjs) | Compares alerts with observed slowdowns and reports precision, recall and warning lead time. |
-| ◆ | [ml/verify-candidate.mjs](../ml/verify-candidate.mjs) | Recreates a candidate model from the original exports and compares it with the submitted result. |
+| ★ | [ml/BD slowdown.mjs](../ml/BD%20slowdown.mjs) | Trains a slowdown model from exported readings. Entire world launches are kept together when splitting training, validation and test data. |
+| ◆ | [ml/BD evaluate-slowdown.mjs](../ml/BD%20evaluate-slowdown.mjs) | Compares alerts with observed slowdowns and reports precision, recall and warning lead time. |
+| ◆ | [ml/BD verify-candidate.mjs](../ml/BD%20verify-candidate.mjs) | Recreates a candidate model from the original exports and compares it with the submitted result. |
 
 ### Simulation and downloads
 
 | Role | File | Responsibility |
 | --- | --- | --- |
 | ○ | [demo.html](../demo.html) | Defines the standalone simulation page. |
-| ○ | [demo.js](../demo.js) | Updates simulated readings and actions independently of live servers. |
+| ○ | [FD demo.js](../FD%20demo.js) | Updates simulated readings and actions independently of live servers. |
 | ○ | [downloads.html](../downloads.html) | Defines the connector download page and version selectors. |
-| ○ | [downloads.js](../downloads.js) | Matches the selected loader and Minecraft version to a connector download. |
+| ○ | [FD downloads.js](../FD%20downloads.js) | Matches the selected loader and Minecraft version to a connector download. |
 
 ### Database, build and supporting resources
 

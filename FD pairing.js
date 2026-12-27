@@ -1,7 +1,7 @@
-import { api, escapeHtml as safe } from './api.js?v=accounts-live-22';
+import { api, escapeHtml as safe } from './FD api.js?v=accounts-live-22';
 
 // Share the installation instructions with the setup and downloads pages.
-import { hostInstructions } from './monitoring.js?v=connector-243';
+import { hostInstructions } from './FD monitoring.js?v=connector-243';
 
 // The short-lived code goes to the owner's dashboard. The world keeps its private proof on disk.
 // [Sync] Open the world pairing form and bind the code submission handler.

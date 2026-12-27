@@ -1,7 +1,7 @@
-import { agentEndpoint, escapeHtml as safe } from './api.js?v=accounts-live-22';
+import { agentEndpoint, escapeHtml as safe } from './FD api.js?v=accounts-live-22';
 
 import { publishedMods } from './mods/catalog.js';
-import { minecraftLoaders } from './supabase/functions/igso-api/minecraft-versions.js';
+import { minecraftLoaders } from './supabase/functions/igso-api/BD minecraft-versions.js';
 
 // Reuse the same host-only instructions in setup, downloads and the pairing dialog.
 export const hostInstructions = "In Minecraft, run /igso code as an operator. Click the code in your private reply, then paste it here within ten minutes. A fresh code is available after 60 seconds. At a dedicated server console, run igso code and read pairing-code from the private file named in the console.";

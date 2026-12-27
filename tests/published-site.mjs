@@ -2,7 +2,7 @@ import { publishedMods } from '../mods/catalog.js';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { config } from '../config.js';
+import { config } from '../FD config.js';
 
 const origin = new URL(config.websiteUrl).origin;
 const page = await fetch(config.websiteUrl);

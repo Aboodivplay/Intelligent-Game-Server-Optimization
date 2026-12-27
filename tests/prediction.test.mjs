@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { predictServerRisk } from '../supabase/functions/igso-api/prediction.js';
+import { predictServerRisk } from '../supabase/functions/igso-api/BD prediction.js';
 
 const now = Date.UTC(2026,10,28,12);
 const server = { loader:'Forge', minecraftVersion:'1.20.1', online:true, threshold:80 };

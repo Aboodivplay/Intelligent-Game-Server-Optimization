@@ -1,8 +1,8 @@
-// node ml/slowdown.mjs export1.json export2.json ... > candidate.json
+// node "ml/BD slowdown.mjs" export1.json export2.json ... > candidate.json
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {evaluateSplit,reviewThresholds} from './evaluate-slowdown.mjs'; // # Share the episode scoring rules between evaluation and threshold review.
-import {schema,valid,time,continuous,onsets,features,bad,score} from '../supabase/functions/igso-api/slowdown.js';
+import {evaluateSplit,reviewThresholds} from './BD evaluate-slowdown.mjs'; // # Share the episode scoring rules between evaluation and threshold review.
+import {schema,valid,time,continuous,onsets,features,bad,score} from '../supabase/functions/igso-api/BD slowdown.js';
 const sessions=new Map(),hash=createHash('sha256');
 let server;
 const review=process.argv[2]==='--thresholds'; // # Choose an advisory report or the standard model export.

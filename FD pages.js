@@ -1,4 +1,4 @@
-import { escapeHtml as safe } from './api.js?v=accounts-live-22';
+import { escapeHtml as safe } from './FD api.js?v=accounts-live-22';
 
 // [Sync] Render the project identity used in page headers.
 export function brand() {

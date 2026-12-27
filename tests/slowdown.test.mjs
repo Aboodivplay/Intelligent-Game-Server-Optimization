@@ -5,8 +5,8 @@ import {randomUUID} from 'node:crypto';
 import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {evaluateSplit} from '../ml/evaluate-slowdown.mjs';
-import {forecast,onsets,time,modelValid,reviewMetrics} from '../supabase/functions/igso-api/slowdown.js';
+import {evaluateSplit} from '../ml/BD evaluate-slowdown.mjs';
+import {forecast,onsets,time,modelValid,reviewMetrics} from '../supabase/functions/igso-api/BD slowdown.js';
 const cfg={loader:'Forge',minecraft_version:'1.20.1',threshold:80};
 const t=Date.UTC(2026,0,1);
 const row=(sec,intervalSeconds=1)=>({platform:'Forge',minecraftVersion:'1.20.1',worldSession:'launch',intervalSeconds,
@@ -40,12 +40,12 @@ test('offline lifecycle uses disjoint launches and the serving transform',()=>{
   const folder=mkdtempSync(join(tmpdir(),'igso-train-')),file=join(folder,'test.json');
   try{
     writeFileSync(file,JSON.stringify({serverId,samples}));
-    const model=JSON.parse(execFileSync(process.execPath,['ml/slowdown.mjs',file]));
+    const model=JSON.parse(execFileSync(process.execPath,['ml/BD slowdown.mjs',file]));
     assert.equal(model.training.sessions,3);assert.equal(model.test.events,1);assert.ok(modelValid(model));
     assert.equal(pred(samples.slice(0,265),0,model).elevated,true);
     assert.equal(modelValid({...model,weights:[Infinity]}),false);
     const report=join(folder,'candidate.json'); // # Keep the report separate from the original telemetry.
-    const verify=()=>execFileSync(process.execPath,['ml/verify-candidate.mjs',report,file],{stdio:'pipe'}); // # Replay the same five launches for each check.
+    const verify=()=>execFileSync(process.execPath,['ml/BD verify-candidate.mjs',report,file],{stdio:'pipe'}); // # Replay the same five launches for each check.
     try{ // # Always remove the temporary candidate after testing.
       writeFileSync(report,JSON.stringify(model)); // # Write the unmodified trainer output.
       const review=JSON.parse(verify()); // # Read the independently reconstructed version and evaluation.

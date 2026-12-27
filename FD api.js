@@ -1,5 +1,5 @@
-import { config } from './config.js?v=accounts-20261120';
-import { authenticate, currentUser, logout, sessionToken } from './session.js?v=accounts-live-22';
+import { config } from './FD config.js?v=accounts-20261120';
+import { authenticate, currentUser, logout, sessionToken } from './FD session.js?v=accounts-live-22';
 
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 // [Sync] Build the telemetry URL from the public service settings.

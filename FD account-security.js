@@ -1,6 +1,6 @@
-import { currentUser, enrollAuthenticator, removeAuthenticator, verifyAuthenticator } from './session.js?v=accounts-live-22';
-import { escapeHtml as safe } from './api.js?v=accounts-live-22';
-import { codeFields } from './pages.js?v=accounts-live-22';
+import { currentUser, enrollAuthenticator, removeAuthenticator, verifyAuthenticator } from './FD session.js?v=accounts-live-22';
+import { escapeHtml as safe } from './FD api.js?v=accounts-live-22';
+import { codeFields } from './FD pages.js?v=accounts-live-22';
 
 // Keep setup secrets inside the dialog. Only a successful code check enables a factor.
 // [Sync] Render the security dialog and bind account protection actions.

@@ -1,6 +1,6 @@
-import { hasHeartbeat, hasCurrentMap } from './heartbeat.js';
-import { forecast } from './slowdown.js';
-import { predictServerRisk } from './prediction.js';
+import { hasHeartbeat, hasCurrentMap } from './BD heartbeat.js';
+import { forecast } from './BD slowdown.js';
+import { predictServerRisk } from './BD prediction.js';
 
 const key = Deno.env.get('RESEND_API_KEY'), from = Deno.env.get('IGSO_ALERT_FROM');
 export const mailReady = Boolean(key && from);

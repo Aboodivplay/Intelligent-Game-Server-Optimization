@@ -12,11 +12,11 @@ IGSO helps Minecraft Java server owners track performance, investigate slowdowns
 
 | Role | Component | Implementation |
 | --- | --- | --- |
-| ★ | Core flow | [Game readings](mod-agent/common/WorldLink.java) → [Sender](mod-agent/common/TelemetrySender.java) → [API](supabase/functions/igso-api/index.ts) → [Scoring](supabase/functions/igso-api/monitoring.ts) |
-| ◆ | Feature details | [Sign-in](session.js) · [Sharing](sharing.js) · [Maps](live-monitor.js) · [Controls](controls.js) |
-| ○ | Supporting material | [Demo](demo.html) · [Downloads](downloads.html) · [Styles](styles.css) |
+| ★ | Core flow | [Game readings](mod-agent/common/WorldLink.java) → [Sender](mod-agent/common/TelemetrySender.java) → [API](supabase/functions/igso-api/BD%20index.ts) → [Scoring](supabase/functions/igso-api/BD%20monitoring.ts) |
+| ◆ | Feature details | [Sign-in](FD%20session.js) · [Sharing](FD%20sharing.js) · [Maps](FD%20live-monitor.js) · [Controls](FD%20controls.js) |
+| ○ | Supporting material | [Demo](demo.html) · [Downloads](downloads.html) · [Styles](FD%20styles.css) |
 
-The browser loads [app.js](app.js) to coordinate the interface. [dashboard.js](dashboard.js) renders server data and [api.js](api.js) communicates with the backend.
+The browser loads [FD app.js](FD%20app.js) to coordinate the interface. [FD dashboard.js](FD%20dashboard.js) renders server data and [FD api.js](FD%20api.js) communicates with the backend.
 
 ## How the system works
 
@@ -32,9 +32,9 @@ flowchart TD
 
 | Area | Start here |
 | --- | --- |
-| Dashboard | [Entry page](index.html) · [Navigation](app.js) · [Panels](dashboard.js) |
+| Dashboard | [Entry page](index.html) · [Navigation](FD%20app.js) · [Panels](FD%20dashboard.js) |
 | Minecraft | [Connector setup](mod-agent/README.md) · [Local collector](collector/README.md) |
-| Backend | [Request handler](supabase/functions/igso-api/index.ts) · [Migrations](supabase/migrations/) |
+| Backend | [Request handler](supabase/functions/igso-api/BD%20index.ts) · [Migrations](supabase/migrations/) |
 | Evaluation | [Model notes](ml/README.md) · [Tests](tests/) |
 
 ## Connect a world
@@ -75,14 +75,14 @@ See the [GP2 design comparison](docs/gp2-alignment.md) for the implemented featu
 
 ## Account and service architecture
 
-- `session.js` sends requests to Supabase Auth, handles email confirmation and restores and refreshes the saved account session.
-- `account-security.js` handles adding and removing authenticators. `pages.js` contains the forms, and `app.js` selects the next page after each sign-in step.
-- `supabase/functions/igso-api/index.ts` verifies the account before serving dashboard requests. Minecraft agents authenticate separately with their server key.
+- `FD session.js` sends requests to Supabase Auth, handles email confirmation and restores and refreshes the saved account session.
+- `FD account-security.js` handles adding and removing authenticators. `FD pages.js` contains the forms, and `FD app.js` selects the next page after each sign-in step.
+- `supabase/functions/igso-api/BD index.ts` verifies the account before serving dashboard requests. Minecraft agents authenticate separately with their server key.
 - `supabase/migrations/` contains incremental changes for the existing IGSO database. The database checks current session and verification status alongside its original server ownership policies.
 - Run `node --experimental-strip-types --test tests/*.test.mjs` with Node.js 22.6 or later for the account, audit, prediction and monitoring checks.
 
 ## Deployment notes
 
-The website URL, public project URL and publishable key are in `config.js`. Use only the public key in the frontend. Set **Authentication → URL Configuration → Site URL** to `https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/` and add the same address under **Redirect URLs**. Confirmation and recovery share this callback. Supabase Auth stores salted bcrypt password hashes. Server configuration downloads contain a separate private telemetry key.
+The website URL, public project URL and publishable key are in `FD config.js`. Use only the public key in the frontend. Set **Authentication → URL Configuration → Site URL** to `https://aboodivplay.github.io/Intelligent-Game-Server-Optimization/` and add the same address under **Redirect URLs**. Confirmation and recovery share this callback. Supabase Auth stores salted bcrypt password hashes. Server configuration downloads contain a separate private telemetry key.
 
 The project uses the Free plan. If the site loads but the account service is unreachable, check the project status in Supabase. A paused project can be restored from the project dashboard. Public signup and password recovery also need a mail sender that can deliver to the intended users. Supabase's default sender is limited to project team addresses.

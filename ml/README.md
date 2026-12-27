@@ -40,8 +40,8 @@ The [offline logistic baseline](baseline/README.md) uses reviewed exports from a
 Use Node.js 22.6 or later from the project root. Keep exports private. Use one server, at least three separate, non-overlapping launches and enough normal and pre-slowdown observations in each split. Never assign new launch IDs to old data.
 
 ```sh
-node ml/slowdown.mjs first.json second.json third.json > candidate.json
-node ml/verify-candidate.mjs candidate.json first.json second.json third.json
+node "ml/BD slowdown.mjs" first.json second.json third.json > candidate.json
+node "ml/BD verify-candidate.mjs" candidate.json first.json second.json third.json
 ```
 
 Use a UTF-8 shell such as Command Prompt on Windows. Save the original exports in the same order and record the Git revision and Node version. The trainer reserves the newest launches for testing and the preceding group for validation. Only training observations determine scaling and coefficients.
@@ -58,7 +58,7 @@ Run `node --test tests/slowdown.test.mjs` for a synthetic evaluation. The SQL in
 Run the following command with the same exports in the same order.
 
 ```sh
-node ml/slowdown.mjs --thresholds first.json second.json third.json > threshold-review.json
+node "ml/BD slowdown.mjs" --thresholds first.json second.json third.json > threshold-review.json
 ```
 
 The report compares 50% through 99% on the validation launches. A setting needs at least 80% precision and 80% recall. Among qualifying settings, the highest F1 wins. Ties favor the setting closest to 80%, then the higher threshold. A null suggestion means no setting qualified.

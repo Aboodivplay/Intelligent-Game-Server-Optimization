@@ -1,5 +1,5 @@
-import { recordsCsv } from './record-export.js';
-import { api, download, escapeHtml as safe } from './api.js?v=accounts-live-22';
+import { recordsCsv } from './FD record-export.js';
+import { api, download, escapeHtml as safe } from './FD api.js?v=accounts-live-22';
 
 const sections = { overview: 'Overview', history: 'Telemetry history', players: 'Online player count' };
 

@@ -1,4 +1,4 @@
-import { config } from './config.js?v=accounts-20261120';
+import { config } from './FD config.js?v=accounts-20261120';
 
 // Restore the verified account session on this browser. Passwords are never saved.
 const SESSION_KEY = 'igso-account-session-v1';

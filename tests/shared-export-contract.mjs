@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {PostgrestClient} from '@supabase/postgrest-js';
-import {sharedHistoryExport} from '../supabase/functions/igso-api/shared-history.js';
+import {sharedHistoryExport} from '../supabase/functions/igso-api/BD shared-history.js';
 
 const db=new PostgrestClient('http://127.0.0.1:3300');
 const ownerServer='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',other='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';

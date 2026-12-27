@@ -14,7 +14,7 @@ try{
     await click('Restore');await page.getByText('Simulated request restored').waitFor();
     await click('Reset simulation');await click('Reject');
     await page.getByText('Simulated request rejected').waitFor();
-    assert.ok(network.every(x=>['/demo.html','/demo.js','/favicon.ico'].includes(x)));
+    assert.ok(network.every(x=>['/demo.html','/FD%20demo.js','/favicon.ico'].includes(x)));
     page.off('request',observe);
     const d={fresh:true,eligible:true,actions:[],alerts:[],policy:{distance:8,gap_count:0,lo:4,hi:10,cooldown:300,session:'launch',enabled:true}};
     const metrics={sessions:1,events:2,warnings:2,matched:1,positives:8,windows:120,normalHours:1};
@@ -36,9 +36,9 @@ try{
       return route.fulfill({json:d});
     });
     await page.route('**/api/servers/example/records?*',route=>route.fulfill({json:{rows:d.actions,next:null}}));
-    await page.route('**/review-test',route=>route.fulfill({contentType:'text/html',body:'<meta name="viewport" content="width=device-width"><link rel="stylesheet" href="styles.css"><main></main>'}));
+    await page.route('**/review-test',route=>route.fulfill({contentType:'text/html',body:'<meta name="viewport" content="width=device-width"><link rel="stylesheet" href="FD%20styles.css"><main></main>'}));
     await page.goto(site+'/review-test');
-    await page.evaluate(async()=>(await import('/controls.js')).mount(document.querySelector('main'),'example'));
+    await page.evaluate(async()=>(await import('/FD%20controls.js')).mount(document.querySelector('main'),'example'));
     await click('Propose one chunk less');await click('Reject');
     await page.getByRole('heading',{name:'Request #1 · rejected'}).waitFor();
     await click('Propose one chunk less');await click('Approve this change');await click('Propose restoration');await click('Approve this change');

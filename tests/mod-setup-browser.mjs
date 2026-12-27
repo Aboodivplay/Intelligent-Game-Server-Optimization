@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
 import { publishedMods } from '../mods/catalog.js';
-import { minecraftVersions } from '../supabase/functions/igso-api/minecraft-versions.js';
+import { minecraftVersions } from '../supabase/functions/igso-api/BD minecraft-versions.js';
 
 // Check the UI contract for registering each supported mod loader and game version.
 // Use the actual JAR and ZIP files served from this checkout.

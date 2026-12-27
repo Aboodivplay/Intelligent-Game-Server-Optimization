@@ -4,6 +4,14 @@ Intelligent Game Server Optimization (IGSO) connects a Minecraft server to a web
 
 ## How the components connect
 
+[![IGSO file flow from Minecraft to the dashboard and from an owner decision to a verified server action](igso-file-flow.svg)](igso-file-flow.svg)
+
+[Open the full-size diagram](igso-file-flow.svg)
+
+The left column follows a performance reading from the game to the browser. The right column follows an approved simulation-distance change on Forge 1.20.1. The connector receives the permit in a telemetry response and reports the outcome in a later sample.
+
+## Implementation references
+
 | Stage | Data flow |
 | --- | --- |
 | Collection | [ForgeMonitor.java](../mod-agent/forge-1.20.1/ForgeMonitor.java#L12) passes server events to [WorldLink.java](../mod-agent/common/WorldLink.java#L162), which records metrics such as tick rate, memory use and player count. |
